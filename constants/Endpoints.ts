@@ -6,6 +6,7 @@ export const Endpoints = {
   // Auth
   LOGIN: '/Api/Account/ClientLogin',
   FORGOT_PASSWORD: '/Api/Account/ForgotPassword',
+  RESET_PASSWORD: '/Api/Account/ResetPassword',
   CHANGE_PASSWORD: '/Api/Account/ChangePassword',
 
   // OTP
@@ -76,14 +77,14 @@ export const Endpoints = {
   DOCUMENTS_LIST: '/Api/Client/DocumentList',
   DOCUMENT_DELETE: '/Api/Client/DeleteDocument',
 
-  // Risk Profile — client list & detail
-  RISK_PROFILE_LIST: '/Api/Client/RiskProfileList',
-  RISK_PROFILE_DETAIL: '/Api/Client/RiskProfileDetail',
+  // Risk Profile / Survey
+  RISK_PROFILE_BY_CLIENT: '/Api/Survey/GetRiskProfileByClient',
+  RISK_PROFILE_RISK_LIST: '/Api/Survey/GetRiskList',
 
-  // Survey endpoints (confirmed from API docs)
+  // Survey — questions and submit
   SURVEY_LIST: '/Api/Survey/List',
   SURVEY_QUESTIONS: '/Api/Survey/GetSurveyQuestionList',
-  SURVEY_SUBMIT: '/Api/Survey/TagRiskProfile',
+  SURVEY_SUBMIT: '/Api/Survey/InsertRiskProfile',
 
   // Reports
   REPORT_HOLDINGS: '/Api/Client/HoldingsReport',

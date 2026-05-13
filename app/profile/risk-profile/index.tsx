@@ -1,43 +1,42 @@
 import { useCallback, useState } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, ActivityIndicator,
-  TouchableOpacity, RefreshControl,
+  TouchableOpacity, RefreshControl, Alert,
 } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import ScreenHeader from '../../../src/components/common/ScreenHeader';
 import { Colors } from '../../../constants/Colors';
-import { getRiskProfileListApi, getClientProfileInfoApi } from '../../../src/api/profile';
+import { getRiskProfileListApi, retriggerRiskProfileEmailApi } from '../../../src/api/profile';
 import { useAuthStore } from '../../../src/store/authStore';
-
-const SCORE_RANGES = [
-  { min: 20, max: 45, label: 'Conservative', color: '#27AE60' },
-  { min: 46, max: 60, label: 'Mod. Conservative', color: '#2ECC71' },
-  { min: 61, max: 75, label: 'Balanced', color: '#F1C40F' },
-  { min: 76, max: 85, label: 'Mod. Balanced', color: '#E67E22' },
-  { min: 86, max: 100, label: 'Aggressive', color: '#E74C3C' },
-];
-
-function colorForProfile(type: string): string {
-  const t = type?.toLowerCase() ?? '';
-  if (t.includes('aggressive')) return '#E74C3C';
-  if (t.includes('mod') && t.includes('balance')) return '#E67E22';
-  if (t.includes('balance')) return '#F1C40F';
-  if (t.includes('mod') && t.includes('conserv')) return '#2ECC71';
-  if (t.includes('conserv')) return '#27AE60';
-  return Colors.primary;
-}
+import { getEffectiveClientId, getEffectiveSiteMemberId, hasStaleClientId } from '../../../src/utils/client';
 
 function parseProfileList(data: any): any[] {
-  console.log('[RISK LIST RAW]', JSON.stringify(data, null, 2));
+  if (Array.isArray(data?.Items)) return data.Items;
+  if (Array.isArray(data?.Model)) return data.Model;
   if (Array.isArray(data)) return data;
-  if (data?.RiskProfiles) return data.RiskProfiles;
-  if (data?.ClientRiskProfiles) return data.ClientRiskProfiles;
-  if (data?.Data?.Model) return Array.isArray(data.Data.Model) ? data.Data.Model : [data.Data.Model];
-  if (data?.data) return Array.isArray(data.data) ? data.data : [];
-  if (data?.Data) return Array.isArray(data.Data) ? data.Data : [];
+  if (Array.isArray(data?.Data?.Items)) return data.Data.Items;
+  if (Array.isArray(data?.Data?.Model)) return data.Data.Model;
+  if (Array.isArray(data?.Data)) return data.Data;
+  if (Array.isArray(data?.data)) return data.data;
   return [];
+}
+
+function formatDateTime(val: any): string | null {
+  if (!val) return null;
+  try {
+    const d = new Date(val);
+    if (isNaN(d.getTime())) return String(val);
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const yyyy = d.getFullYear();
+    let h = d.getHours();
+    const min = String(d.getMinutes()).padStart(2, '0');
+    const ampm = h >= 12 ? 'PM' : 'AM';
+    h = h % 12 || 12;
+    return `${dd}-${mm}-${yyyy} ${String(h).padStart(2, '0')}:${min} ${ampm}`;
+  } catch { return null; }
 }
 
 export default function RiskProfileScreen() {
@@ -45,34 +44,32 @@ export default function RiskProfileScreen() {
   const { user } = useAuthStore();
 
   const [profiles, setProfiles] = useState<any[]>([]);
-  const [currentProfile, setCurrentProfile] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [retriggeringId, setRetriggeringId] = useState<string | null>(null);
 
   const fetchData = useCallback(async () => {
-    const clientId = user?.clientId || user?.userId || '';
+    const clientId = getEffectiveClientId(user);
+    console.log('[RISK PROFILE] fetching with clientId:', clientId);
+    if (!clientId || hasStaleClientId(user)) {
+      console.log('[RISK PROFILE] stale auth user; please login again', JSON.stringify(user, null, 2));
+      setProfiles([]);
+      setLoading(false);
+      setRefreshing(false);
+      return;
+    }
     try {
-      const [listRes, profileRes] = await Promise.allSettled([
-        getRiskProfileListApi(clientId),
-        getClientProfileInfoApi(clientId),
-      ]);
-
-      if (listRes.status === 'fulfilled') {
-        setProfiles(parseProfileList(listRes.value.data));
-      } else {
-        console.log('[RISK LIST ERROR]', JSON.stringify((listRes as any).reason?.response?.data, null, 2));
-      }
-
-      if (profileRes.status === 'fulfilled') {
-        const d = profileRes.value.data;
-        const detail = d?.ClientProfileDetail || d?.Data?.Model || d;
-        setCurrentProfile(detail?.RiskProfile || '');
-      }
+      const res = await getRiskProfileListApi(clientId);
+      console.log('[RISK LIST RAW]', JSON.stringify(res.data, null, 2));
+      setProfiles(parseProfileList(res.data));
+    } catch (err: any) {
+      console.log('[RISK LIST ERROR]', err?.response?.status, JSON.stringify(err?.response?.data ?? err?.message, null, 2));
+      setProfiles([]);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [user?.clientId]);
+  }, [user]);
 
   useFocusEffect(useCallback(() => {
     setLoading(true);
@@ -81,149 +78,152 @@ export default function RiskProfileScreen() {
 
   const onRefresh = () => { setRefreshing(true); fetchData(); };
 
-  const formatDate = (val: any) => {
-    if (!val) return null;
-    try { return new Date(val).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }); }
-    catch { return null; }
+  const handleRetrigger = async (pid: string, riskName: string) => {
+    const clientId = getEffectiveClientId(user);
+    if (!clientId || hasStaleClientId(user)) {
+      Alert.alert('Session expired', 'Please log out and log in again before continuing.');
+      return;
+    }
+    setRetriggeringId(pid);
+    try {
+      const res = await retriggerRiskProfileEmailApi(pid, clientId, riskName, getEffectiveSiteMemberId(user));
+      const body = res.data;
+      console.log('[RETRIGGER EMAIL]', JSON.stringify(body, null, 2));
+      const emailSent = body?.IsEmailSent === true || body?.isEmailSent === true;
+      const isSuccess = emailSent || body?.Success === true || body?.isSuccess === true || body?.IsSuccess === true;
+      if (isSuccess) {
+        Alert.alert('Email Sent', body?.Message || 'Confirmation email has been resent successfully.');
+      } else {
+        const msg = body?.Message || body?.Error || body?.error || body?.message || 'Request sent.';
+        Alert.alert('Info', String(msg));
+      }
+    } catch (err: any) {
+      console.log('[RETRIGGER ERROR]', err?.response?.status, JSON.stringify(err?.response?.data ?? err?.message, null, 2));
+      Alert.alert('Error', 'Failed to resend email. Please try again.');
+    } finally {
+      setRetriggeringId(null);
+    }
   };
 
   return (
     <SafeAreaView style={styles.safe}>
-      <ScreenHeader
-        title="Risk Profile"
-        rightElement={
-          <TouchableOpacity
-            style={styles.addBtn}
-            onPress={() => router.push('/profile/risk-profile/questionnaire')}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          >
-            <Ionicons name="add" size={22} color={Colors.primary} />
-          </TouchableOpacity>
-        }
-      />
+      <ScreenHeader title="Risk Profile" />
 
       {loading ? (
-        <View style={styles.center}><ActivityIndicator size="large" color={Colors.primary} /></View>
+        <View style={styles.center}>
+          <ActivityIndicator size="large" color={Colors.primary} />
+        </View>
       ) : (
         <ScrollView
           contentContainerStyle={styles.container}
           showsVerticalScrollIndicator={false}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.primary} />}
         >
-          {/* Current profile banner */}
-          {currentProfile ? (
-            <View style={[styles.currentBanner, { backgroundColor: colorForProfile(currentProfile) }]}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.currentLabel}>CURRENT RISK PROFILE</Text>
-                <Text style={styles.currentType}>{currentProfile}</Text>
-              </View>
-              <View style={styles.currentIconBox}>
-                <Ionicons name="shield-checkmark" size={28} color={Colors.white} />
-              </View>
+          {/* Decorative icon header */}
+          <View style={styles.iconHeader}>
+            <View style={styles.iconCircle}>
+              <Ionicons name="stats-chart" size={36} color={Colors.textSecondary} />
             </View>
-          ) : null}
-
-          {/* Profile list */}
-          {profiles.length > 0 ? (
-            <>
-              <Text style={styles.sectionTitle}>Assessment History</Text>
-              {profiles.map((p: any, i: number) => {
-                const riskType = p.RiskType || p.RiskProfile || p.ProfileType || p.riskType || `Profile ${i + 1}`;
-                const score = p.Score || p.TotalScore;
-                const createdDate = formatDate(p.CreatedDate || p.AssessedDate || p.addDate);
-                const expiryDate = formatDate(p.ExpiryDate || p.ExpireDate);
-                const isActive = p.IsActive || p.isActive || p.Status === 'Active' || p.status === 'Active';
-                const pid = p.Id || p.RiskProfileId || p.id || String(i);
-                const color = colorForProfile(riskType);
-
-                return (
-                  <TouchableOpacity
-                    key={i}
-                    style={styles.profileCard}
-                    activeOpacity={0.85}
-                    onPress={() => router.push({ pathname: '/profile/risk-profile/[id]', params: { id: pid, type: riskType, score: score ?? '', created: createdDate ?? '', expiry: expiryDate ?? '' } })}
-                  >
-                    <View style={[styles.profileCardLeft, { backgroundColor: color + '18' }]}>
-                      <Ionicons name="analytics" size={24} color={color} />
-                    </View>
-                    <View style={styles.profileCardBody}>
-                      <View style={styles.profileCardTop}>
-                        <Text style={styles.profileCardType}>{riskType}</Text>
-                        {isActive && (
-                          <View style={styles.activePill}>
-                            <Text style={styles.activePillText}>Approved</Text>
-                          </View>
-                        )}
-                      </View>
-                      {score != null && (
-                        <Text style={[styles.profileCardScore, { color }]}>Score: {score}</Text>
-                      )}
-                      <View style={styles.profileCardDates}>
-                        {createdDate && (
-                          <View style={styles.dateRow}>
-                            <Ionicons name="calendar-outline" size={11} color={Colors.textTertiary} />
-                            <Text style={styles.dateText}>Created: {createdDate}</Text>
-                          </View>
-                        )}
-                        {expiryDate && (
-                          <View style={styles.dateRow}>
-                            <Ionicons name="time-outline" size={11} color={Colors.textTertiary} />
-                            <Text style={styles.dateText}>Expiry: {expiryDate}</Text>
-                          </View>
-                        )}
-                      </View>
-                    </View>
-                    <Ionicons name="eye-outline" size={20} color={Colors.textTertiary} />
-                  </TouchableOpacity>
-                );
-              })}
-            </>
-          ) : (
-            <View style={styles.emptyCard}>
-              <Ionicons name="analytics-outline" size={48} color={Colors.textTertiary} />
-              <Text style={styles.emptyTitle}>No Assessments Yet</Text>
-              <Text style={styles.emptySub}>Take a risk assessment to get your personalized investment profile</Text>
-              <TouchableOpacity
-                style={styles.startBtn}
-                onPress={() => router.push('/profile/risk-profile/questionnaire')}
-                activeOpacity={0.85}
-              >
-                <Ionicons name="document-text-outline" size={18} color={Colors.white} />
-                <Text style={styles.startBtnText}>Take Assessment</Text>
-              </TouchableOpacity>
-            </View>
-          )}
-
-          {/* Score reference table */}
-          <View style={styles.tableCard}>
-            <Text style={styles.tableTitle}>Score Reference</Text>
-            {SCORE_RANGES.map((r) => {
-              const isCurrentRange = currentProfile && colorForProfile(currentProfile) === r.color;
-              return (
-                <View key={r.label} style={[styles.tableRow, isCurrentRange && styles.tableRowActive]}>
-                  <View style={[styles.tableDot, { backgroundColor: r.color }]} />
-                  <Text style={styles.tableRange}>{r.min} – {r.max}</Text>
-                  <Text style={[styles.tableLabel, isCurrentRange && { color: r.color, fontWeight: '700' }]}>{r.label}</Text>
-                  {isCurrentRange && <Ionicons name="checkmark-circle" size={16} color={r.color} />}
-                </View>
-              );
-            })}
           </View>
 
-          {/* New assessment CTA */}
-          <TouchableOpacity
-            style={styles.assessBtn}
-            onPress={() => router.push('/profile/risk-profile/questionnaire')}
-            activeOpacity={0.85}
-          >
-            <Ionicons name="add-circle-outline" size={20} color={Colors.white} />
-            <Text style={styles.assessBtnText}>
-              {profiles.length > 0 ? 'Take New Assessment' : 'Take Assessment'}
-            </Text>
-            <Ionicons name="arrow-forward" size={18} color={Colors.white} />
-          </TouchableOpacity>
+          {profiles.length === 0 ? (
+            <View style={styles.emptyCard}>
+              <Text style={styles.emptyTitle}>No Assessments Yet</Text>
+              <Text style={styles.emptySub}>
+                Take a risk assessment to get your personalized investment profile
+              </Text>
+            </View>
+          ) : (
+            profiles.map((p: any, i: number) => {
+              // Confirmed field names from API response
+              const riskType = p.RiskName || p.RiskType || p.RiskProfile || `Profile ${i + 1}`;
+              const createdDT = formatDateTime(p.CreatedAt || p.AddDate);
+              const expiryDT = formatDateTime(p.ExpiresOn || p.ExpiryDate);
+              // Status: 0 = pending/not approved, 1 = approved
+              const isApproved = p.Status === 1 || p.Status === '1' || p.IsActive === true;
+              const pid = String(p.ID || p.Id || p.RiskProfileId || i);
+
+              return (
+                <TouchableOpacity
+                  key={pid}
+                  style={styles.card}
+                  activeOpacity={0.85}
+                  onPress={() => router.push({
+                    pathname: '/profile/risk-profile/[id]',
+                    params: { id: pid, type: riskType, created: p.CreatedAt || p.AddDate || '', expiry: p.ExpiresOn || '' },
+                  })}
+                >
+                  {/* Card top row: profile name + eye icon */}
+                  <View style={styles.cardTopRow}>
+                    <Text style={styles.cardTitle}>{riskType}</Text>
+                    <View style={styles.eyeCircle}>
+                      <Ionicons name="eye-outline" size={18} color={Colors.textSecondary} />
+                    </View>
+                  </View>
+
+                  {/* Date row */}
+                  <View style={styles.cardDateRow}>
+                    <View style={styles.cardDateCol}>
+                      <Text style={styles.cardDateLabel}>Created Date and Time</Text>
+                      {createdDT ? (
+                        <Text style={styles.cardDateValue}>{createdDT}</Text>
+                      ) : null}
+                    </View>
+                    <View style={[styles.cardDateCol, { alignItems: 'flex-end' }]}>
+                      <Text style={styles.cardDateLabel}>Expiry Date and Time</Text>
+                      {expiryDT ? (
+                        <Text style={styles.cardDateValue}>{expiryDT}</Text>
+                      ) : null}
+                    </View>
+                  </View>
+
+                  {/* Status row */}
+                  <View style={styles.statusRow}>
+                    {isApproved ? (
+                      <View style={styles.approvedBadge}>
+                        <Ionicons name="checkmark-circle" size={16} color="#27AE60" />
+                        <Text style={styles.approvedText}>Approved</Text>
+                      </View>
+                    ) : (
+                      <View style={styles.pendingBadge}>
+                        <Ionicons name="time-outline" size={16} color="#E67E22" />
+                        <Text style={styles.pendingText}>Pending Approval</Text>
+                      </View>
+                    )}
+
+                    {!isApproved && (
+                      <TouchableOpacity
+                        style={styles.retriggerBtn}
+                        activeOpacity={0.8}
+                        onPress={(e) => { e.stopPropagation(); handleRetrigger(pid, riskType); }}
+                        disabled={retriggeringId === pid}
+                      >
+                        {retriggeringId === pid ? (
+                          <ActivityIndicator size="small" color={Colors.primary} />
+                        ) : (
+                          <>
+                            <Ionicons name="mail-outline" size={14} color={Colors.primary} />
+                            <Text style={styles.retriggerText}>Re-Trigger Email</Text>
+                          </>
+                        )}
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                </TouchableOpacity>
+              );
+            })
+          )}
         </ScrollView>
       )}
+
+      {/* FAB */}
+      <TouchableOpacity
+        style={styles.fab}
+        onPress={() => router.push('/profile/risk-profile/questionnaire')}
+        activeOpacity={0.85}
+      >
+        <Ionicons name="add" size={28} color={Colors.white} />
+      </TouchableOpacity>
     </SafeAreaView>
   );
 }
@@ -231,42 +231,120 @@ export default function RiskProfileScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: Colors.background },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  container: { padding: 16, paddingBottom: 32 },
-  addBtn: { padding: 4 },
+  container: { padding: 16, paddingBottom: 100 },
 
-  currentBanner: { borderRadius: 16, padding: 20, flexDirection: 'row', alignItems: 'center', marginBottom: 20 },
-  currentLabel: { fontSize: 11, color: 'rgba(255,255,255,0.7)', letterSpacing: 0.8, marginBottom: 4 },
-  currentType: { fontSize: 24, fontWeight: '800', color: Colors.white, textTransform: 'capitalize' },
-  currentIconBox: { width: 52, height: 52, borderRadius: 26, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center', marginLeft: 12 },
+  iconHeader: { alignItems: 'center', marginBottom: 20 },
+  iconCircle: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: Colors.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
+  },
 
-  sectionTitle: { fontSize: 12, fontWeight: '700', color: Colors.textTertiary, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 10 },
-
-  profileCard: { backgroundColor: Colors.white, borderRadius: 14, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 10 },
-  profileCardLeft: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  profileCardBody: { flex: 1, gap: 4 },
-  profileCardTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  profileCardType: { fontSize: 15, fontWeight: '700', color: Colors.textPrimary, textTransform: 'capitalize', flex: 1 },
-  profileCardScore: { fontSize: 13, fontWeight: '600' },
-  profileCardDates: { gap: 2, marginTop: 2 },
-  dateRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  dateText: { fontSize: 11, color: Colors.textTertiary },
-  activePill: { backgroundColor: '#E8F8EE', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8 },
-  activePillText: { fontSize: 11, fontWeight: '700', color: '#27AE60' },
-
-  emptyCard: { backgroundColor: Colors.white, borderRadius: 16, padding: 36, alignItems: 'center', gap: 10, marginBottom: 16 },
+  emptyCard: {
+    backgroundColor: Colors.white,
+    borderRadius: 14,
+    padding: 32,
+    alignItems: 'center',
+    gap: 10,
+  },
   emptyTitle: { fontSize: 16, fontWeight: '700', color: Colors.textPrimary },
   emptySub: { fontSize: 13, color: Colors.textSecondary, textAlign: 'center', lineHeight: 20 },
-  startBtn: { backgroundColor: Colors.primary, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20, paddingVertical: 12, borderRadius: 12, marginTop: 6 },
-  startBtnText: { fontSize: 14, fontWeight: '700', color: Colors.white },
 
-  tableCard: { backgroundColor: Colors.white, borderRadius: 14, padding: 18, marginBottom: 14, marginTop: 6 },
-  tableTitle: { fontSize: 12, fontWeight: '700', color: Colors.textTertiary, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 14 },
-  tableRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: Colors.divider },
-  tableRowActive: { backgroundColor: '#F8F9FF', borderRadius: 8, paddingHorizontal: 6, marginHorizontal: -6 },
-  tableDot: { width: 10, height: 10, borderRadius: 5 },
-  tableRange: { width: 60, fontSize: 13, color: Colors.textSecondary },
-  tableLabel: { flex: 1, fontSize: 13, color: Colors.textPrimary },
+  card: {
+    backgroundColor: Colors.white,
+    borderRadius: 14,
+    padding: 16,
+    marginBottom: 12,
+    shadowColor: '#000',
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 1,
+  },
+  cardTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 14,
+  },
+  cardTitle: {
+    fontSize: 17,
+    fontWeight: '600',
+    color: Colors.textPrimary,
+  },
+  eyeCircle: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 
-  assessBtn: { backgroundColor: Colors.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, padding: 16, borderRadius: 14 },
-  assessBtnText: { fontSize: 15, fontWeight: '700', color: Colors.white, flex: 1, textAlign: 'center' },
+  cardDateRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  cardDateCol: { flex: 1 },
+  cardDateLabel: { fontSize: 11, color: Colors.textTertiary, marginBottom: 3 },
+  cardDateValue: { fontSize: 12, fontWeight: '700', color: Colors.textPrimary },
+
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 4,
+  },
+  approvedBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  approvedText: { fontSize: 13, fontWeight: '600', color: '#27AE60' },
+  pendingBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  pendingText: { fontSize: 13, fontWeight: '600', color: '#E67E22' },
+  retriggerBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: Colors.primary,
+    minWidth: 44,
+    justifyContent: 'center',
+  },
+  retriggerText: { fontSize: 12, fontWeight: '600', color: Colors.primary },
+
+  fab: {
+    position: 'absolute',
+    bottom: 28,
+    right: 20,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: Colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: Colors.primary,
+    shadowOpacity: 0.4,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 6,
+  },
 });

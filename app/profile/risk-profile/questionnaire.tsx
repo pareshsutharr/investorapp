@@ -6,9 +6,16 @@ import {
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import * as SecureStore from 'expo-secure-store';
 import { Colors } from '../../../constants/Colors';
-import { getSurveyListApi, getSurveyQuestionsApi, submitSurveyApi } from '../../../src/api/profile';
+import {
+  getRiskProfileListApi,
+  getSurveyQuestionsApi,
+  submitRiskProfileApi,
+  getSurveyListApi,
+} from '../../../src/api/profile';
 import { useAuthStore } from '../../../src/store/authStore';
+import { getEffectiveClientId, getEffectiveSiteMemberId, hasStaleClientId } from '../../../src/utils/client';
 
 interface Option {
   optionId: number;
@@ -22,26 +29,6 @@ interface Question {
   options: Option[];
 }
 
-interface Survey {
-  surveyId: number;
-  name: string;
-}
-
-function parseSurveyList(data: any): Survey[] {
-  console.log('[SURVEY LIST RAW]', JSON.stringify(data, null, 2));
-  let raw: any[] = [];
-  if (Array.isArray(data)) raw = data;
-  else if (data?.Surveys) raw = data.Surveys;
-  else if (data?.SurveyList) raw = data.SurveyList;
-  else if (data?.Data?.Model) raw = Array.isArray(data.Data.Model) ? data.Data.Model : [data.Data.Model];
-  else if (data?.Data) raw = Array.isArray(data.Data) ? data.Data : (data.Data ? [data.Data] : []);
-  else if (data?.data) raw = Array.isArray(data.data) ? data.data : [];
-
-  return raw.map((s: any, i: number) => ({
-    surveyId: s.SurveyId ?? s.surveyId ?? s.Id ?? s.id ?? i + 1,
-    name: s.SurveyName ?? s.surveyName ?? s.Name ?? s.name ?? 'Risk Profile Survey',
-  }));
-}
 
 function parseQuestions(data: any): Question[] {
   console.log('[SURVEY QUESTIONS RAW]', JSON.stringify(data, null, 2));
@@ -56,20 +43,21 @@ function parseQuestions(data: any): Question[] {
   else if (data?.data) raw = Array.isArray(data.data) ? data.data : [];
 
   return raw.map((q: any, qi: number): Question => {
-    // Try every known question text key
+    // API returns: ID (question ID), Question (text), Answers (options array)
     const questionId =
-      q.SurveyQuestionId ?? q.QuestionId ?? q.questionId ?? q.ID ?? q.Id ?? q.id ?? qi + 1;
+      q.ID ?? q.Id ?? q.id ??
+      q.SurveyQuestionId ?? q.QuestionId ?? q.questionId ?? qi + 1;
     const text =
-      q.SurveyQuestion ?? q.QuestionText ?? q.questionText ??
-      q.QuestionName ?? q.QuestionTitle ?? q.Questions ?? q.Question ??
+      q.Question ?? q.SurveyQuestion ?? q.QuestionText ?? q.questionText ??
+      q.QuestionName ?? q.QuestionTitle ?? q.Questions ??
       q.Ques ?? q.Text ?? q.text ?? `Question ${qi + 1}`;
 
     let options: Option[] = [];
 
-    // Find whichever key holds the options array
+    // API returns answers under 'Answers' key; each answer: { ID, Answer, Score }
     const optArr: any[] | undefined =
-      q.SurveyAnswers ?? q.SurveyOptions ?? q.SurveyQuestionOptions ??
-      q.Options ?? q.OptionList ?? q.AnswerOptions ?? q.Answers ?? q.Choices;
+      q.Answers ?? q.SurveyAnswers ?? q.SurveyOptions ?? q.SurveyQuestionOptions ??
+      q.Options ?? q.options ?? q.OptionList ?? q.AnswerOptions ?? q.Choices;
 
     if (Array.isArray(optArr) && optArr.length > 0) {
       const first = optArr[0];
@@ -81,12 +69,14 @@ function parseQuestions(data: any): Question[] {
         }));
       } else {
         options = optArr.map((o: any, i: number) => ({
+          // API returns: ID (answer ID), Answer (text), Score
           optionId:
+            o.ID ?? o.Id ?? o.id ??
             o.SurveyOptionId ?? o.OptionId ?? o.optionId ??
-            o.AnswerId ?? o.ID ?? o.Id ?? o.id ?? i + 1,
+            o.AnswerId ?? i + 1,
           text:
-            o.SurveyOption ?? o.OptionText ?? o.optionText ??
-            o.OptionName ?? o.AnswerText ?? o.Answer ??
+            o.Answer ?? o.SurveyOption ?? o.OptionText ?? o.optionText ??
+            o.OptionName ?? o.AnswerText ??
             o.Text ?? o.text ?? o.Option ?? `Option ${i + 1}`,
           score: o.Score ?? o.score ?? o.OptionScore ?? o.AnswerScore ?? (i + 1) * 10,
         }));
@@ -104,6 +94,28 @@ function parseQuestions(data: any): Question[] {
 
     return { questionId, text, options };
   });
+}
+
+function parseProfileList(data: any): any[] {
+  if (Array.isArray(data?.Items)) return data.Items;
+  if (Array.isArray(data?.Model)) return data.Model;
+  if (Array.isArray(data)) return data;
+  if (Array.isArray(data?.Data?.Items)) return data.Data.Items;
+  if (Array.isArray(data?.Data?.Model)) return data.Data.Model;
+  if (Array.isArray(data?.Data)) return data.Data;
+  if (Array.isArray(data?.data)) return data.data;
+  return [];
+}
+
+function latestProfileId(items: any[], riskName: string): string {
+  const matches = items.filter((item) => String(item.RiskName ?? item.RiskType ?? '') === riskName);
+  const sorted = (matches.length ? matches : items).sort((a, b) => {
+    const aTime = new Date(a.CreatedAt ?? a.AddDate ?? 0).getTime();
+    const bTime = new Date(b.CreatedAt ?? b.AddDate ?? 0).getTime();
+    return bTime - aTime;
+  });
+  const latest = sorted[0];
+  return latest ? String(latest.ID ?? latest.Id ?? latest.RiskProfileId ?? '') : '';
 }
 
 function scoreToProfile(score: number): { label: string; color: string } {
@@ -133,26 +145,34 @@ export default function RiskQuestionnaireScreen() {
   const [submitError, setSubmitError] = useState('');
 
   useEffect(() => {
-    // Fetch survey list → pick the best match → load its questions
     const load = async () => {
-      let surveyId = 1;
       try {
-        const listRes = await getSurveyListApi();
-        const list = parseSurveyList(listRes.data);
-        // Prefer the survey whose name contains the site name, else use the first
-        const match = list.find(s =>
-          s.name.toLowerCase().includes('growthavenues') ||
-          s.name.toLowerCase().includes('growth avenues')
-        ) ?? list[0];
-        if (match) surveyId = match.surveyId;
-      } catch (err) {
-        console.log('[SURVEY LIST ERROR]', JSON.stringify((err as any)?.response?.data, null, 2));
-      }
+        // Step 1: get the correct SurveyID from the survey list
+        let surveyId = 1;
+        try {
+          const surveyListRes = await getSurveyListApi();
+          console.log('[SURVEY LIST RAW]', JSON.stringify(surveyListRes.data, null, 2));
+          const surveyListData = surveyListRes.data;
+          const items: any[] =
+            Array.isArray(surveyListData?.Model) ? surveyListData.Model :
+            Array.isArray(surveyListData) ? surveyListData :
+            Array.isArray(surveyListData?.Data?.Model) ? surveyListData.Data.Model :
+            Array.isArray(surveyListData?.Data) ? surveyListData.Data :
+            [];
+          const first = items[0];
+          const fetchedId = first?.SurveyID ?? first?.SurveyId ?? first?.surveyId ?? first?.ID ?? first?.Id;
+          if (fetchedId) {
+            surveyId = Number(fetchedId);
+            setActiveSurveyId(surveyId);
+          }
+        } catch (surveyErr: any) {
+          console.log('[SURVEY LIST ERROR]', surveyErr?.response?.status, JSON.stringify(surveyErr?.response?.data ?? surveyErr?.message, null, 2));
+          // Fall through with default surveyId
+        }
 
-      setActiveSurveyId(surveyId);
-
-      try {
+        // Step 2: load questions using the resolved surveyId
         const qRes = await getSurveyQuestionsApi(surveyId);
+        console.log('[SURVEY QUESTIONS RAW]', JSON.stringify(qRes.data, null, 2));
         const parsed = parseQuestions(qRes.data);
         if (parsed.length === 0) {
           Alert.alert('Error', 'No questions found. Please try again later.', [
@@ -162,15 +182,15 @@ export default function RiskQuestionnaireScreen() {
         }
         setQuestions(parsed);
         setPhase('questions');
-      } catch (err) {
-        console.log('[SURVEY QUESTIONS ERROR]', JSON.stringify((err as any)?.response?.data, null, 2));
+      } catch (err: any) {
+        console.log('[SURVEY QUESTIONS ERROR]', err?.response?.status, JSON.stringify(err?.response?.data ?? err?.message, null, 2));
         Alert.alert('Error', 'Failed to load questions. Please try again.', [
           { text: 'OK', onPress: () => router.back() },
         ]);
       }
     };
     load();
-  }, []);
+  }, [router]);
 
   const handleSelect = (opt: Option) => setSelected(opt);
 
@@ -203,16 +223,39 @@ export default function RiskQuestionnaireScreen() {
     const normalized = Math.round(
       ((rawScore - minPossible) / Math.max(maxPossible - minPossible, 1)) * 80 + 20
     );
-    setTotalScore(Math.min(Math.max(normalized, 20), 100));
+    const finalScore = Math.min(Math.max(normalized, 20), 100);
+    const finalProfile = scoreToProfile(finalScore);
+    setTotalScore(finalScore);
 
     setSubmitting(true);
     setPhase('result');
 
     try {
-      const clientId = user?.clientId || user?.userId || '';
-      await submitSurveyApi({
+      const clientId = getEffectiveClientId(user);
+      if (!clientId || hasStaleClientId(user)) {
+        setSubmitError('Please log out and log in again before saving your risk profile.');
+        return;
+      }
+
+      // Build cache payload before submission so it's ready immediately after
+      const cachePayload = questions.map((qItem, index) => {
+        const ans = newAnswers[qItem.questionId];
+        return {
+          id: String(qItem.questionId ?? index),
+          questionId: qItem.questionId,
+          answerId: ans?.optionId,
+          question: qItem.text,
+          answer: ans?.text ?? '',
+        };
+      });
+
+      await submitRiskProfileApi({
         clientId,
+        siteMemberId: getEffectiveSiteMemberId(user),
+        userName: user?.userName,
         surveyId: activeSurveyId,
+        riskName: finalProfile.label,
+        totalScore: finalScore,
         answers: questions.map((qItem) => {
           const ans = newAnswers[qItem.questionId];
           return {
@@ -222,8 +265,33 @@ export default function RiskQuestionnaireScreen() {
           };
         }),
       });
+
+      try {
+        // Always save with '_latest' key immediately — reliable fallback for detail screen
+        await SecureStore.setItemAsync(
+          `risk_profile_answers_${clientId}_latest`,
+          JSON.stringify(cachePayload)
+        );
+
+        // Also save with the specific profile ID key for older profile lookup
+        const listRes = await getRiskProfileListApi(clientId);
+        const profileId = latestProfileId(parseProfileList(listRes.data), finalProfile.label);
+        if (profileId) {
+          await SecureStore.setItemAsync(
+            `risk_profile_answers_${clientId}_${profileId}`,
+            JSON.stringify(cachePayload)
+          );
+        }
+      } catch (cacheErr) {
+        console.log('[RISK ANSWER CACHE ERROR]', JSON.stringify((cacheErr as any)?.message ?? cacheErr, null, 2));
+      }
     } catch (err) {
-      console.log('[SURVEY SUBMIT ERROR]', JSON.stringify((err as any)?.response?.data, null, 2));
+      const error = err as any;
+      console.log(
+        '[SURVEY SUBMIT ERROR]',
+        error?.response?.status,
+        JSON.stringify(error?.response?.data ?? error?.message, null, 2)
+      );
       setSubmitError('Could not save to server, but your result is shown below.');
     } finally {
       setSubmitting(false);

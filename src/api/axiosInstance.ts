@@ -1,8 +1,8 @@
-import axios from 'axios';
+import { create } from 'axios';
 import * as SecureStore from 'expo-secure-store';
 import { BASE_URL, SITE_ID } from '../../constants/Endpoints';
 
-const api = axios.create({
+const api = create({
   baseURL: BASE_URL,
   headers: {
     'Content-Type': 'application/json',
@@ -13,7 +13,13 @@ const api = axios.create({
 
 api.interceptors.request.use(async (config) => {
   const token = await SecureStore.getItemAsync('auth_token');
-  if (token) {
+  const url = String(config.url ?? '').toLowerCase();
+  const isLoginRequest =
+    url.includes('/api/account/login') ||
+    url.includes('/api/account/clientlogin') ||
+    url.includes('/api/account/mobileapplogin');
+
+  if (token && !config.headers.Authorization && !isLoginRequest) {
     config.headers.Authorization = `Bearer ${token}`;
   }
   // Always send siteId in every request body for POST calls

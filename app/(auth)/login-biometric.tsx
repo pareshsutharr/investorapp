@@ -9,6 +9,7 @@ import Input from '../../src/components/common/Input';
 import { Colors } from '../../constants/Colors';
 import { loginApi } from '../../src/api/auth';
 import { useAuthStore } from '../../src/store/authStore';
+import { tokenFromLoginResponse, userFromLoginResponse } from '../../src/utils/auth';
 
 const TABS = ['Fingerprint', 'M-Pin', 'Password'] as const;
 type Tab = typeof TABS[number];
@@ -29,7 +30,12 @@ export default function LoginBiometricScreen() {
           ? { userId: user?.email || '', password: mpin, loginType: 'mpin' }
           : { userId: user?.email || '', password, loginType: 'password' };
       const res = await loginApi(payload);
-      const { token, userData } = res.data;
+      const token = tokenFromLoginResponse(res.data);
+      const userData = userFromLoginResponse(res.data);
+      if (!token) {
+        Alert.alert('Login Failed', 'Could not read auth token from server response');
+        return;
+      }
       await setAuth(token, { ...user!, ...userData });
       router.replace('/(main)/home');
     } catch (err: any) {

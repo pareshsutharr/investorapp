@@ -9,7 +9,7 @@ import Button from '../../src/components/common/Button';
 import { Colors } from '../../constants/Colors';
 import { loginApi } from '../../src/api/auth';
 import { useAuthStore } from '../../src/store/authStore';
-import { extractClientIdFromToken } from '../../src/utils/jwt';
+import { tokenFromLoginResponse, userFromLoginResponse } from '../../src/utils/auth';
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -33,15 +33,21 @@ export default function LoginScreen() {
         return;
       }
 
-      const token = res.data.AuthTokenDetails?.access_token;
+      const token = tokenFromLoginResponse(res.data);
       if (!token) {
         Alert.alert('Login Failed', 'Could not read auth token from server response');
         return;
       }
 
-      const loginUser = res.data.loginUser;
+      const enteredUserName = userId.trim();
+      const loginUser = userFromLoginResponse(res.data);
       const name = loginUser?.Name || userId;
-      const email = loginUser?.Email || userId;
+      const email = loginUser?.Email ?? loginUser?.Email ?? '';
+      const userName: string =
+        loginUser?.UserName ??
+        loginUser?.UserName1 ??
+        loginUser?.username ??
+        enteredUserName;
       const initials = name
         .split(' ')
         .map((w: string) => w[0] || '')
@@ -49,11 +55,41 @@ export default function LoginScreen() {
         .toUpperCase()
         .slice(0, 2);
 
-      const clientId = extractClientIdFromToken(token);
+      // ClientId: prefer explicit field, then parse from username "CDB-792-13" → "13"
+      const clientIdFromUser = String(
+        loginUser?.ClientId ?? loginUser?.clientId ?? ''
+      );
+      // Username format: CDB-{SiteId}-{ClientId}
+      const clientIdFromUsername = userName.includes('-')
+        ? userName.split('-').pop() ?? ''
+        : '';
+      const clientId =
+        clientIdFromUser ||
+        clientIdFromUsername ||
+        String(loginUser?.UserId ?? '');
+      const siteMemberId = String(
+        loginUser?.SiteMemberId ??
+        loginUser?.SiteMemberID ??
+        loginUser?.SiteMemberid ??
+        loginUser?.AddUser ??
+        loginUser?.UserId ??
+        ''
+      );
+
+      // ClientCode / UCC — assigned by exchange / SEBI
+      const clientCode = String(
+        loginUser?.ClientCode ?? loginUser?.clientCode ??
+        loginUser?.UCC ?? loginUser?.ucc ?? ''
+      );
+
+      console.log('[AUTH] clientId:', clientId, '| siteMemberId:', siteMemberId, '| clientCode:', clientCode, '| userName:', userName);
 
       await setAuth(token, {
-        userId: String(loginUser?.UserId || ''),
+        userId: String(loginUser?.UserId ?? ''),
         clientId,
+        siteMemberId,
+        clientCode,
+        userName,
         name,
         email,
         initials,

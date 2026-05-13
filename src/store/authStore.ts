@@ -1,9 +1,12 @@
 import { create } from 'zustand';
 import * as SecureStore from 'expo-secure-store';
 
-interface User {
-  userId: string;
-  clientId: string;
+export interface User {
+  userId: string;       // loginUser.UserId  — internal user account ID
+  clientId: string;     // loginUser.ClientId — numeric client ID (13 in CDB-792-13)
+  siteMemberId?: string; // loginUser.SiteMemberId / AddUser — required by risk profile APIs
+  clientCode: string;   // loginUser.ClientCode / UCC — exchange/SEBI code
+  userName: string;     // loginUser.UserName — e.g. "CDB-792-13"
   name: string;
   email: string;
   initials: string;
@@ -18,6 +21,11 @@ interface AuthState {
   setAuth: (token: string, user: User) => Promise<void>;
   logout: () => Promise<void>;
   loadStoredAuth: () => Promise<void>;
+}
+
+function clientIdFromUserName(userName?: string): string {
+  if (!userName?.includes('-')) return '';
+  return userName.split('-').pop() ?? '';
 }
 
 export const useAuthStore = create<AuthState>((set) => ({
@@ -43,7 +51,18 @@ export const useAuthStore = create<AuthState>((set) => ({
       const token = await SecureStore.getItemAsync('auth_token');
       const userData = await SecureStore.getItemAsync('user_data');
       if (token && userData) {
-        set({ token, user: JSON.parse(userData), isAuthenticated: true, isLoading: false });
+        const user: User = JSON.parse(userData);
+
+        const userNameClientId = clientIdFromUserName(user.userName);
+
+        // Migration: older builds stored JWT user id as clientId. Prefer CDB-{SiteId}-{ClientId}.
+        if (userNameClientId && (!user.clientId || user.clientId === user.userId)) {
+          user.clientId = userNameClientId;
+        }
+        // Persist the migrated value so next load doesn't need to recalculate
+        await SecureStore.setItemAsync('user_data', JSON.stringify(user));
+
+        set({ token, user, isAuthenticated: true, isLoading: false });
       } else {
         set({ isLoading: false });
       }
