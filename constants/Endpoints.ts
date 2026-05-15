@@ -63,6 +63,7 @@ export const Endpoints = {
   GET_CLIENT_PROFILE_INFO: '/Api/Client/GetClientProfileInfo',
   GET_CLIENT_TRADING_DETAIL: '/Api/Client/GetClientTradingDetailForProfile',
   GET_CLIENT_APP: '/Api/Client/GetClientAppByclientId',
+  UPDATE_CLIENT_EXECUTE_TYPE: '/Api/client/UpdateClientExecuteTypeInClient',
 
   // Dashboard — confirmed GET endpoints
   CLIENT_SECURITIES: '/Api/Dashboard/ClientSecuritiesWeb',
@@ -92,7 +93,12 @@ export const Endpoints = {
   REPORT_CAPITAL_GAINS: '/Api/Client/CapitalGainsReport',
 
   // Mandates
-  MANDATE_LIST: '/Api/Client/MandateList',
-  MANDATE_ADD: '/Api/Client/AddMandate',
-  MANDATE_REFRESH: '/Api/Client/RefreshMandateStatus',
+  MANDATE_LIST: '/Api/bank/MandateList',
+  MANDATE_BROKER_LINKS: '/Api/Client/BrokerMandateLinksByClient',
+  MANDATE_BANKS: '/Api/bank/GetBankBySiteIdClientIdTradeId',
+  MANDATE_USER_CREDENTIALS: '/Api/OnBoarding/UserCredentials',
+  MANDATE_CHECK_SITE: '/Api/Site/CheckSiteExistBySiteId',
+  MANDATE_CHANNEL_TYPES: '/Api/NSE/GetEmandateChannelTypeNSE',
+  MANDATE_ADD: '/Api/BSE/CreateMandate',
+  MANDATE_REFRESH: '/Api/BSE/UpdateMandateStatus',
 };

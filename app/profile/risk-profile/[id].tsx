@@ -6,7 +6,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as SecureStore from 'expo-secure-store';
-import { Colors } from '../../../constants/Colors';
+import { useAppColors, AppColors } from '../../../src/theme/appTheme';
 import {
   getRiskProfileAnswerDetailApi,
   getRiskProfileDetailApi,
@@ -57,12 +57,13 @@ function profileFromLabel(label: string) {
 }
 
 function SemiGauge({ score }: { score: number }) {
+  const colors = useAppColors();
   const clampedScore = Math.min(Math.max(score, 20), 100);
   const scoreAngle = ((clampedScore - 20) / 80) * 180 - 90;
   const needleAngle = scoreAngle - 90;
 
   return (
-    <View style={styles.gaugeWrap}>
+    <View style={{ width: GAUGE_SIZE, height: R + HUB_R + 10, alignSelf: 'center' }}>
       {/* Colored arc ticks */}
       {Array.from({ length: TICKS }).map((_, i) => {
         const pct = i / (TICKS - 1);
@@ -88,8 +89,7 @@ function SemiGauge({ score }: { score: number }) {
         );
       })}
 
-      {/* Needle: container is 2×NEEDLE_H wide so its center lands on (R,R) — the gauge hub.
-          The needle triangle sits in the right half, base at container center = gauge center. */}
+      {/* Needle */}
       <View
         style={{
           position: 'absolute',
@@ -100,10 +100,22 @@ function SemiGauge({ score }: { score: number }) {
           transform: [{ rotate: `${needleAngle}deg` }],
         }}
       >
-        <View style={styles.needlePointer} />
+        <View style={{
+          position: 'absolute',
+          left: NEEDLE_H,
+          top: NEEDLE_H / 2 - 12,
+          width: 0,
+          height: 0,
+          borderTopWidth: 12,
+          borderBottomWidth: 12,
+          borderLeftWidth: NEEDLE_H,
+          borderTopColor: 'transparent',
+          borderBottomColor: 'transparent',
+          borderLeftColor: '#050505',
+        }} />
       </View>
 
-      {/* Hub circle at center */}
+      {/* Hub circle */}
       <View
         style={{
           position: 'absolute',
@@ -115,14 +127,14 @@ function SemiGauge({ score }: { score: number }) {
           top: R - HUB_R,
         }}
       />
-      {/* Inner hub white dot */}
+      {/* Inner hub dot — adapts to theme so it's visible in dark mode */}
       <View
         style={{
           position: 'absolute',
           width: HUB_R - 5,
           height: HUB_R - 5,
           borderRadius: (HUB_R - 5) / 2,
-          backgroundColor: Colors.white,
+          backgroundColor: colors.white,
           left: R - (HUB_R - 5) / 2,
           top: R - (HUB_R - 5) / 2,
         }}
@@ -151,33 +163,14 @@ function midpointForProfile(profile: { min: number; max: number }) {
 }
 
 const QUESTION_KEYS = [
-  'Question',
-  'QuestionName',
-  'QuestionText',
-  'Questions',
-  'SurveyQuestion',
-  'SurveyQuestionText',
-  'question',
-  'questionName',
-  'questionText',
-  'questions',
+  'Question', 'QuestionName', 'QuestionText', 'Questions', 'SurveyQuestion',
+  'SurveyQuestionText', 'question', 'questionName', 'questionText', 'questions',
 ];
 
 const ANSWER_KEYS = [
-  'Answer',
-  'AnswerText',
-  'SelectedAnswer',
-  'SelectedOption',
-  'SelectedOptionText',
-  'DescriptiveAnswer',
-  'OptionText',
-  'SurveyAnswer',
-  'answer',
-  'answerText',
-  'selectedAnswer',
-  'selectedOption',
-  'descriptiveAnswer',
-  'optionText',
+  'Answer', 'AnswerText', 'SelectedAnswer', 'SelectedOption', 'SelectedOptionText',
+  'DescriptiveAnswer', 'OptionText', 'SurveyAnswer', 'answer', 'answerText',
+  'selectedAnswer', 'selectedOption', 'descriptiveAnswer', 'optionText',
 ];
 
 function firstText(source: any, keys: string[]): string {
@@ -195,7 +188,6 @@ function selectedAnswerFromArray(items: any[]): string {
     items.find((item) => item?.IsSelected || item?.isSelected || item?.Selected || item?.selected) ??
     items.find((item) => item?.IsAnswer || item?.isAnswer || item?.IsChecked || item?.isChecked) ??
     items[0];
-
   return firstText(selected, ANSWER_KEYS);
 }
 
@@ -215,11 +207,8 @@ function normalizeQaItem(item: any, index: number = 0) {
     firstText(item.SelectedOptionDetail, ANSWER_KEYS);
 
   const nestedAnswers =
-    item.Answers ||
-    item.SurveyAnswers ||
-    item.Options ||
-    item.QuestionOptions ||
-    item.SelectedAnswers;
+    item.Answers || item.SurveyAnswers || item.Options ||
+    item.QuestionOptions || item.SelectedAnswers;
 
   if (!answer && Array.isArray(nestedAnswers)) {
     answer = selectedAnswerFromArray(nestedAnswers);
@@ -244,46 +233,29 @@ function extractQuestionAnswers(source: any): Array<{ id: string; question: stri
       .filter(Boolean)
       .forEach((item: any) => {
         const key = `${item.question}|${item.answer}`;
-        if (!seen.has(key)) {
-          seen.add(key);
-          results.push(item);
-        }
+        if (!seen.has(key)) { seen.add(key); results.push(item); }
       });
   };
 
   const visit = (node: any, depth = 0) => {
     if (!node || depth > 4) return;
-
     if (Array.isArray(node)) {
       const hasQaShape = node.some((item) => {
         if (!item || typeof item !== 'object') return false;
         return !!firstText(item, QUESTION_KEYS) || !!firstText(item, ANSWER_KEYS);
       });
-
       if (hasQaShape) addItems(node);
       node.forEach((item) => visit(item, depth + 1));
       return;
     }
-
     if (typeof node !== 'object') return;
-
     [
-      node.QuestionAnswers,
-      node.QuestionsAnswers,
-      node.SurveyQuestionAnswers,
-      node.ClientRiskProfileDetails,
-      node.RiskProfileDetails,
-      node.RiskProfileDetail,
-      node.Answers,
-      node.Questions,
-    ].forEach((items) => {
-      if (Array.isArray(items)) addItems(items);
-    });
-
+      node.QuestionAnswers, node.QuestionsAnswers, node.SurveyQuestionAnswers,
+      node.ClientRiskProfileDetails, node.RiskProfileDetails, node.RiskProfileDetail,
+      node.Answers, node.Questions,
+    ].forEach((items) => { if (Array.isArray(items)) addItems(items); });
     Object.values(node).forEach((value) => {
-      if (Array.isArray(value) || (value && typeof value === 'object')) {
-        visit(value, depth + 1);
-      }
+      if (Array.isArray(value) || (value && typeof value === 'object')) visit(value, depth + 1);
     });
   };
 
@@ -310,37 +282,25 @@ function arrayFromApiShape(data: any): any[] {
 
 function buildSurveyLookup(data: any): SurveyLookup {
   return arrayFromApiShape(data).reduce((lookup: SurveyLookup, question: any, index: number) => {
-    // API returns: ID (question ID), Question (text), Answers[].ID (answer ID), Answers[].Answer (text)
     const questionId =
       question?.ID ?? question?.Id ?? question?.id ??
       question?.QuestionId ?? question?.SurveyQuestionId ?? question?.questionId;
     if (questionId == null) return lookup;
 
     const questionText =
-      question?.Question ||
-      firstText(question, QUESTION_KEYS) ||
-      `Question ${index + 1}`;
+      question?.Question || firstText(question, QUESTION_KEYS) || `Question ${index + 1}`;
 
     const rawAnswers =
-      question?.Answers ??
-      question?.SurveyAnswers ??
-      question?.Options ??
-      question?.options ??
-      question?.SurveyOptions ??
-      question?.AnswerOptions ??
-      [];
+      question?.Answers ?? question?.SurveyAnswers ?? question?.Options ??
+      question?.options ?? question?.SurveyOptions ?? question?.AnswerOptions ?? [];
 
     const answers = Array.isArray(rawAnswers)
       ? rawAnswers.reduce((acc: Record<string, string>, answer: any, answerIndex: number) => {
-        // API returns: ID (answer ID), Answer (text), Score
         const answerId =
           answer?.ID ?? answer?.Id ?? answer?.id ??
-          answer?.AnswerId ?? answer?.SurveyAnswerId ?? answer?.OptionId ??
-          answerIndex + 1;
+          answer?.AnswerId ?? answer?.SurveyAnswerId ?? answer?.OptionId ?? answerIndex + 1;
         const answerText =
-          answer?.Answer ||
-          firstText(answer, ANSWER_KEYS) ||
-          `Answer ${answerIndex + 1}`;
+          answer?.Answer || firstText(answer, ANSWER_KEYS) || `Answer ${answerIndex + 1}`;
         acc[String(answerId)] = String(answerText);
         return acc;
       }, {})
@@ -351,10 +311,7 @@ function buildSurveyLookup(data: any): SurveyLookup {
   }, {});
 }
 
-function extractIdQuestionAnswers(
-  source: any,
-  lookup: SurveyLookup
-): QaItem[] {
+function extractIdQuestionAnswers(source: any, lookup: SurveyLookup): QaItem[] {
   const results: QaItem[] = [];
   const seen = new Set<string>();
 
@@ -365,33 +322,20 @@ function extractIdQuestionAnswers(
     if (questionId == null || answerId == null) return;
 
     const questionLookup = lookup[String(questionId)];
-    const question =
-      firstText(item, QUESTION_KEYS) ||
-      questionLookup?.question ||
-      '';
-    const answer =
-      firstText(item, ANSWER_KEYS) ||
-      questionLookup?.answers?.[String(answerId)] ||
-      '';
+    const question = firstText(item, QUESTION_KEYS) || questionLookup?.question || '';
+    const answer = firstText(item, ANSWER_KEYS) || questionLookup?.answers?.[String(answerId)] || '';
     if (!question || !answer) return;
 
     const key = `${questionId}|${answerId}`;
     if (seen.has(key)) return;
     seen.add(key);
-    results.push({
-      id: String(item.ID ?? item.Id ?? key),
-      question: question || `Question ${index + 1}`,
-      answer,
-    });
+    results.push({ id: String(item.ID ?? item.Id ?? key), question: question || `Question ${index + 1}`, answer });
   };
 
   const visit = (node: any, depth = 0) => {
     if (!node || depth > 5) return;
     if (Array.isArray(node)) {
-      node.forEach((item, index) => {
-        add(item, index);
-        visit(item, depth + 1);
-      });
+      node.forEach((item, index) => { add(item, index); visit(item, depth + 1); });
       return;
     }
     if (typeof node !== 'object') return;
@@ -405,11 +349,7 @@ function extractIdQuestionAnswers(
   return results;
 }
 
-function mergeQaLists(
-  textList: QaItem[],
-  idList: QaItem[],
-  cacheList: QaItem[] = []
-) {
+function mergeQaLists(textList: QaItem[], idList: QaItem[], cacheList: QaItem[] = []) {
   const seen = new Set<string>();
   return [...textList, ...idList, ...cacheList].filter((item) => {
     const key = `${item.question}|${item.answer}`;
@@ -431,9 +371,7 @@ function parseCachedQa(value: string | null): QaItem[] {
         answer: String(item.answer ?? ''),
       }))
       .filter((item) => item.question && item.answer);
-  } catch {
-    return [];
-  }
+  } catch { return []; }
 }
 
 function firstRecord(source: any): any {
@@ -447,7 +385,6 @@ function firstRecord(source: any): any {
   return source && typeof source === 'object' ? source : null;
 }
 
-
 function firstSurveyId(data: any): number | null {
   const first = arrayFromApiShape(data)[0];
   const id = first?.SurveyID ?? first?.SurveyId ?? first?.surveyId ?? first?.ID ?? first?.Id;
@@ -456,6 +393,8 @@ function firstSurveyId(data: any): number | null {
 
 export default function RiskProfileDetailScreen() {
   const router = useRouter();
+  const colors = useAppColors();
+  const styles = makeStyles(colors);
   const { id, type, created, expiry } = useLocalSearchParams<{
     id: string; type?: string; created?: string; expiry?: string;
   }>();
@@ -478,8 +417,6 @@ export default function RiskProfileDetailScreen() {
           const cacheKey = `risk_profile_answers_${clientId}_${id}`;
           let cached = await SecureStore.getItemAsync(cacheKey);
 
-          // Fallback: use '_latest' key for profiles created within the last 30 minutes
-          // (catches the case where latestProfileId() returned wrong/empty ID at submission time)
           if (!cached && created) {
             const createdMs = new Date(String(created)).getTime();
             const isRecent = !isNaN(createdMs) && (Date.now() - createdMs < 30 * 60 * 1000);
@@ -512,24 +449,13 @@ export default function RiskProfileDetailScreen() {
       .finally(() => setLoading(false));
   }, [created, id, user]);
 
-  // Confirmed field names from API: RiskName, CreatedAt, ExpiresOn, Status
   const answerRecord = firstRecord(answerDetail);
   const riskType =
-    answerRecord?.RiskType ||
-    answerRecord?.RiskName ||
-    data?.RiskName ||
-    data?.RiskType ||
-    data?.RiskProfile ||
-    type ||
-    '';
+    answerRecord?.RiskType || answerRecord?.RiskName ||
+    data?.RiskName || data?.RiskType || data?.RiskProfile || type || '';
   const score =
-    answerRecord?.RiskScore ??
-    answerRecord?.Score ??
-    data?.Score ??
-    data?.TotalScore ??
-    data?.RiskScore ??
-    data?.ClientRiskScore ??
-    null;
+    answerRecord?.RiskScore ?? answerRecord?.Score ??
+    data?.Score ?? data?.TotalScore ?? data?.RiskScore ?? data?.ClientRiskScore ?? null;
   const createdRaw = data?.CreatedAt || data?.AddDate || created || null;
   const expiryRaw = data?.ExpiresOn || data?.ExpiryDate || expiry || null;
   const riskCategory = data?.RiskCategory || data?.Category || 'Risk Profile';
@@ -548,7 +474,7 @@ export default function RiskProfileDetailScreen() {
     <SafeAreaView style={styles.safe}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={21} color={Colors.primary} />
+          <Ionicons name="arrow-back" size={21} color={colors.primary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Growth Avenues Risk Profile</Text>
         <View style={styles.headerSpacer} />
@@ -556,7 +482,7 @@ export default function RiskProfileDetailScreen() {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={Colors.primary} />
+          <ActivityIndicator size="large" color={colors.primary} />
         </View>
       ) : (
         <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
@@ -610,10 +536,10 @@ export default function RiskProfileDetailScreen() {
               const isActive = profile.label === r.label;
               return (
                 <View key={r.label} style={[styles.tableRow, isActive && styles.tableRowActive]}>
-                  <Text style={[styles.tableRangeText, isActive && { fontWeight: '700', color: Colors.textPrimary }]}>
+                  <Text style={[styles.tableRangeText, isActive && { fontWeight: '700', color: colors.textPrimary }]}>
                     {r.min} - {r.max}
                   </Text>
-                  <Text style={[styles.tableLabelText, isActive && { fontWeight: '700', color: Colors.textPrimary }]}>
+                  <Text style={[styles.tableLabelText, isActive && { fontWeight: '700', color: colors.textPrimary }]}>
                     {r.label}
                   </Text>
                 </View>
@@ -643,129 +569,90 @@ export default function RiskProfileDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F3F3F3' },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  container: { paddingBottom: 32, backgroundColor: '#F3F3F3' },
+function makeStyles(colors: AppColors) {
+  return StyleSheet.create({
+    safe: { flex: 1, backgroundColor: colors.background },
+    center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+    container: { paddingBottom: 32 },
 
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.white,
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 16,
-  },
-  backBtn: {
-    width: 28,
-    height: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    flex: 1,
-    marginLeft: 6,
-    fontSize: 14,
-    fontWeight: '800',
-    color: Colors.primary,
-  },
-  headerSpacer: { width: 28 },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.white,
+      paddingHorizontal: 20,
+      paddingTop: 12,
+      paddingBottom: 16,
+    },
+    backBtn: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
+    headerTitle: { flex: 1, marginLeft: 6, fontSize: 14, fontWeight: '800', color: colors.primary },
+    headerSpacer: { width: 28 },
 
-  dateHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: 13,
-    paddingTop: 12,
-    paddingBottom: 0,
-  },
-  dateHeaderCol: { flex: 1 },
-  dateHeaderLabel: { fontSize: 11, color: Colors.textSecondary, marginBottom: 2 },
-  dateHeaderValue: { fontSize: 11, color: Colors.textPrimary, fontWeight: '500' },
+    dateHeaderRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      paddingHorizontal: 13,
+      paddingTop: 12,
+      paddingBottom: 0,
+    },
+    dateHeaderCol: { flex: 1 },
+    dateHeaderLabel: { fontSize: 11, color: colors.textSecondary, marginBottom: 2 },
+    dateHeaderValue: { fontSize: 11, color: colors.textPrimary, fontWeight: '500' },
 
-  gaugeCard: {
-    backgroundColor: '#F3F3F3',
-    paddingTop: 42,
-    paddingBottom: 8,
-    paddingHorizontal: 16,
-    alignItems: 'center',
-  },
-  gaugeWrap: {
-    width: GAUGE_SIZE,
-    height: R + HUB_R + 10,
-    alignSelf: 'center',
-  },
-  needlePointer: {
-    position: 'absolute',
-    left: NEEDLE_H,
-    top: NEEDLE_H / 2 - 12,
-    width: 0,
-    height: 0,
-    borderTopWidth: 12,
-    borderBottomWidth: 12,
-    borderLeftWidth: NEEDLE_H,
-    borderTopColor: 'transparent',
-    borderBottomColor: 'transparent',
-    borderLeftColor: '#050505',
-  },
+    gaugeCard: {
+      backgroundColor: colors.background,
+      paddingTop: 42,
+      paddingBottom: 8,
+      paddingHorizontal: 16,
+      alignItems: 'center',
+    },
 
-  infoCard: {
-    backgroundColor: Colors.white,
-    marginHorizontal: 14,
-    marginTop: 10,
-    borderRadius: 9,
-    overflow: 'hidden',
-  },
-  infoRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-  },
-  infoDivider: { height: 0 },
-  infoLabel: { width: 142, fontSize: 12, color: '#8C8C8C' },
-  infoValue: { flex: 1, fontSize: 12, color: '#111111', fontWeight: '700' },
-  infoValueBold: { fontWeight: '700' },
+    infoCard: {
+      backgroundColor: colors.white,
+      marginHorizontal: 14,
+      marginTop: 10,
+      borderRadius: 9,
+      overflow: 'hidden',
+    },
+    infoRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+    },
+    infoDivider: { height: 0 },
+    infoLabel: { width: 142, fontSize: 12, color: colors.textSecondary },
+    infoValue: { flex: 1, fontSize: 12, color: colors.textPrimary, fontWeight: '700' },
+    infoValueBold: { fontWeight: '700' },
 
-  tableCard: {
-    marginHorizontal: 14,
-    marginTop: 15,
-    borderRadius: 8,
-    overflow: 'hidden',
-    backgroundColor: Colors.white,
-  },
-  tableHeader: {
-    flexDirection: 'row',
-    backgroundColor: '#2EAD6C',
-    paddingHorizontal: 16,
-    paddingVertical: 11,
-  },
-  tableHeaderText: {
-    flex: 1,
-    fontSize: 12,
-    fontWeight: '700',
-    color: Colors.white,
-  },
-  tableRow: {
-    flexDirection: 'row',
-    paddingHorizontal: 16,
-    paddingVertical: 7,
-    backgroundColor: Colors.white,
-  },
-  tableRowActive: { backgroundColor: Colors.white },
-  tableRangeText: { flex: 1, fontSize: 12, color: '#111111' },
-  tableLabelText: { flex: 2, fontSize: 12, color: '#111111' },
+    tableCard: {
+      marginHorizontal: 14,
+      marginTop: 15,
+      borderRadius: 8,
+      overflow: 'hidden',
+      backgroundColor: colors.white,
+    },
+    tableHeader: {
+      flexDirection: 'row',
+      backgroundColor: '#2EAD6C',
+      paddingHorizontal: 16,
+      paddingVertical: 11,
+    },
+    tableHeaderText: { flex: 1, fontSize: 12, fontWeight: '700', color: '#FFFFFF' },
+    tableRow: {
+      flexDirection: 'row',
+      paddingHorizontal: 16,
+      paddingVertical: 7,
+      backgroundColor: colors.white,
+    },
+    tableRowActive: { backgroundColor: colors.white },
+    tableRangeText: { flex: 1, fontSize: 12, color: colors.textPrimary },
+    tableLabelText: { flex: 2, fontSize: 12, color: colors.textPrimary },
 
-  qaSection: {
-    marginHorizontal: 14,
-    marginTop: 20,
-    paddingBottom: 24,
-  },
-  qaItem: {
-    marginBottom: 20,
-  },
-  qaQuestion: { fontSize: 12, color: '#111111', marginBottom: 8, lineHeight: 17 },
-  qaAnswer: { fontSize: 12, fontWeight: '700', color: Colors.primary, lineHeight: 17 },
-  qaAnswerMuted: { color: '#8C8C8C', fontWeight: '500' },
-  qaUnavailable: { fontSize: 13, color: '#8C8C8C', textAlign: 'center', lineHeight: 20 },
-});
+    qaSection: { marginHorizontal: 14, marginTop: 20, paddingBottom: 24 },
+    qaItem: { marginBottom: 20 },
+    qaQuestion: { fontSize: 12, color: colors.textSecondary, marginBottom: 8, lineHeight: 17 },
+    qaAnswer: { fontSize: 12, fontWeight: '700', color: colors.primary, lineHeight: 17 },
+    qaUnavailable: { fontSize: 13, color: colors.textSecondary, textAlign: 'center', lineHeight: 20 },
+  });
+}

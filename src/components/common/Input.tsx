@@ -9,7 +9,7 @@ import {
   ViewStyle,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '../../../constants/Colors';
+import { useAppColors, useIsDarkMode } from '../../theme/appTheme';
 
 interface InputProps extends TextInputProps {
   label?: string;
@@ -32,18 +32,24 @@ export default function Input({
   ...props
 }: InputProps) {
   const [showPassword, setShowPassword] = useState(false);
+  const colors = useAppColors();
+  const isDarkMode = useIsDarkMode();
 
   return (
     <View style={[styles.container, containerStyle]}>
-      {label && <Text style={styles.label}>{label}</Text>}
-      <View style={[styles.inputRow, error ? styles.inputError : null]}>
+      {label && <Text style={[styles.label, { color: colors.textSecondary }]}>{label}</Text>}
+      <View style={[
+        styles.inputRow,
+        { backgroundColor: colors.inputBg, borderColor: error ? colors.red : colors.border },
+      ]}>
         {leftIcon && (
-          <Ionicons name={leftIcon} size={18} color={Colors.textTertiary} style={styles.leftIcon} />
+          <Ionicons name={leftIcon} size={18} color={colors.textTertiary} style={styles.leftIcon} />
         )}
         <TextInput
-          style={[styles.input, leftIcon ? styles.inputWithLeft : null]}
-          placeholderTextColor={Colors.textTertiary}
+          style={[styles.input, { color: colors.textPrimary }, leftIcon ? styles.inputWithLeft : null]}
+          placeholderTextColor={colors.textTertiary}
           secureTextEntry={isPassword && !showPassword}
+          keyboardAppearance={isDarkMode ? 'dark' : 'light'}
           {...props}
         />
         {isPassword && (
@@ -51,43 +57,39 @@ export default function Input({
             <Ionicons
               name={showPassword ? 'eye-off-outline' : 'eye-outline'}
               size={20}
-              color={Colors.textTertiary}
+              color={colors.textTertiary}
             />
           </TouchableOpacity>
         )}
         {rightIcon && !isPassword && (
           <TouchableOpacity onPress={onRightIconPress} style={styles.rightIcon}>
-            <Ionicons name={rightIcon} size={20} color={Colors.textTertiary} />
+            <Ionicons name={rightIcon} size={20} color={colors.textTertiary} />
           </TouchableOpacity>
         )}
       </View>
-      {error && <Text style={styles.errorText}>{error}</Text>}
+      {error && <Text style={[styles.errorText, { color: colors.red }]}>{error}</Text>}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { marginBottom: 16 },
-  label: { fontSize: 13, color: Colors.textSecondary, marginBottom: 6, fontWeight: '500' },
+  label: { fontSize: 13, marginBottom: 6, fontWeight: '500' },
   inputRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.white,
     borderWidth: 1,
-    borderColor: Colors.border,
     borderRadius: 8,
     height: 50,
     paddingHorizontal: 12,
   },
-  inputError: { borderColor: Colors.red },
   leftIcon: { marginRight: 8 },
   rightIcon: { padding: 4 },
   input: {
     flex: 1,
     fontSize: 14,
-    color: Colors.textPrimary,
     height: '100%',
   },
   inputWithLeft: { paddingLeft: 4 },
-  errorText: { fontSize: 12, color: Colors.red, marginTop: 4 },
+  errorText: { fontSize: 12, marginTop: 4 },
 });

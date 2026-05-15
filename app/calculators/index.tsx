@@ -2,7 +2,7 @@ import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import ScreenHeader from '../../src/components/common/ScreenHeader';
-import { Colors } from '../../constants/Colors';
+import { useAppColors, AppColors } from '../../src/theme/appTheme';
 
 const CALCULATORS = [
   { label: 'Mutual Fund', sub: 'SIP, Lumpsum & Return', route: '/calculators/mutual-fund', emoji: '📊' },
@@ -15,6 +15,8 @@ const CALCULATORS = [
 
 export default function CalculatorsHubScreen() {
   const router = useRouter();
+  const colors = useAppColors();
+  const styles = makeStyles(colors);
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -37,14 +39,16 @@ export default function CalculatorsHubScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: Colors.white },
-  iconCircle: { width: 80, height: 80, borderRadius: 40, backgroundColor: Colors.background, alignSelf: 'center', alignItems: 'center', justifyContent: 'center', marginVertical: 20 },
-  icon: { fontSize: 36 },
-  grid: { paddingHorizontal: 16, flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  card: { width: '47%', borderWidth: 1, borderColor: Colors.border, borderRadius: 10, padding: 16 },
-  cardContent: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  cardLabel: { fontSize: 14, fontWeight: '700', color: Colors.textPrimary, marginBottom: 2 },
-  cardSub: { fontSize: 11, color: Colors.textSecondary },
-  arrow: { fontSize: 18, color: Colors.textTertiary },
-});
+function makeStyles(colors: AppColors) {
+  return StyleSheet.create({
+    safe: { flex: 1, backgroundColor: colors.white },
+    iconCircle: { width: 80, height: 80, borderRadius: 40, backgroundColor: colors.background, alignSelf: 'center', alignItems: 'center', justifyContent: 'center', marginVertical: 20 },
+    icon: { fontSize: 36 },
+    grid: { paddingHorizontal: 16, flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+    card: { width: '47%', borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: 16, backgroundColor: colors.white },
+    cardContent: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    cardLabel: { fontSize: 14, fontWeight: '700', color: colors.textPrimary, marginBottom: 2 },
+    cardSub: { fontSize: 11, color: colors.textSecondary },
+    arrow: { fontSize: 18, color: colors.textTertiary },
+  });
+}

@@ -6,12 +6,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../../../constants/Colors';
 import { getSIPListApi } from '../../../src/api/sips';
 import { useAuthStore } from '../../../src/store/authStore';
-import Button from '../../../src/components/common/Button';
 import LoadingView from '../../../src/components/common/LoadingView';
+import { useAppColors } from '../../../src/theme/appTheme';
 
 export default function SIPsScreen() {
   const router = useRouter();
   const { user } = useAuthStore();
+  const colors = useAppColors();
   const [loading, setLoading] = useState(true);
   const [sips, setSips] = useState<any[]>([]);
 
@@ -25,17 +26,17 @@ export default function SIPsScreen() {
   if (loading) return <LoadingView />;
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
       {/* Header */}
-      <View style={styles.header}>
+      <View style={[styles.header, { backgroundColor: colors.white }]}>
         <TouchableOpacity onPress={() => router.back()}>
-          <Ionicons name="arrow-back" size={22} color={Colors.textPrimary} />
+          <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
         </TouchableOpacity>
         <Image source={require('../../../assets/images/icon.png')} style={styles.logo} resizeMode="contain" />
         <View style={styles.headerRight}>
-          <TouchableOpacity><Ionicons name="search-outline" size={22} color={Colors.textPrimary} /></TouchableOpacity>
+          <TouchableOpacity><Ionicons name="search-outline" size={22} color={colors.textPrimary} /></TouchableOpacity>
           <TouchableOpacity onPress={() => router.push('/profile')}>
-            <View style={styles.avatar}><Text style={styles.avatarText}>{user?.initials || 'U'}</Text></View>
+            <View style={[styles.avatar, { backgroundColor: colors.inputBg }]}><Text style={[styles.avatarText, { color: colors.textPrimary }]}>{user?.initials || 'U'}</Text></View>
           </TouchableOpacity>
         </View>
       </View>
@@ -44,24 +45,24 @@ export default function SIPsScreen() {
         {sips.length === 0 ? (
           <View style={styles.emptyState}>
             <Text style={styles.emptyIcon}>📬</Text>
-            <Text style={styles.emptyTitle}>No active SIPs</Text>
-            <Text style={styles.emptySubtitle}>When you start a SIP, it will appear here.</Text>
+            <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>No active SIPs</Text>
+            <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>When you start a SIP, it will appear here.</Text>
             <TouchableOpacity onPress={() => router.push('/(main)/sips/cancelled')}>
-              <Text style={styles.viewCancelled}>View cancelled SIPs (3)</Text>
+              <Text style={[styles.viewCancelled, { color: colors.green }]}>View cancelled SIPs (3)</Text>
             </TouchableOpacity>
 
             <View style={styles.suggestions}>
-              <Text style={styles.suggestTitle}>SIPs under ₹ 500</Text>
+              <Text style={[styles.suggestTitle, { color: colors.textPrimary }]}>SIPs under ₹ 500</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                 {DEMO_SIPS.map((s, i) => (
-                  <TouchableOpacity key={i} style={styles.suggestCard}
+                  <TouchableOpacity key={i} style={[styles.suggestCard, { backgroundColor: colors.white, borderColor: colors.border }]}
                     onPress={() => router.push(`/(main)/home/fund/${s.schemeCode}`)}>
-                    <View style={styles.suggestLogo}>
+                    <View style={[styles.suggestLogo, { backgroundColor: colors.primary }]}>
                       <Text style={styles.suggestLogoText}>{s.schemeName.charAt(0)}</Text>
                     </View>
-                    <Text style={styles.suggestName} numberOfLines={2}>{s.schemeName}</Text>
-                    <Text style={styles.suggestReturn}>+{s.returns3Y}%</Text>
-                    <Text style={styles.suggestPeriod}>{s.category}</Text>
+                    <Text style={[styles.suggestName, { color: colors.textPrimary }]} numberOfLines={2}>{s.schemeName}</Text>
+                    <Text style={[styles.suggestReturn, { color: colors.green }]}>+{s.returns3Y}%</Text>
+                    <Text style={[styles.suggestPeriod, { color: colors.textTertiary }]}>{s.category}</Text>
                   </TouchableOpacity>
                 ))}
               </ScrollView>
@@ -69,36 +70,36 @@ export default function SIPsScreen() {
           </View>
         ) : (
           <View style={styles.activeSIPs}>
-            <View style={styles.sipHeader}>
+            <View style={[styles.sipHeader, { backgroundColor: colors.white }]}>
               <View>
-                <Text style={styles.sipHeaderLabel}>MONTHLY SIP AMOUNT</Text>
-                <Text style={styles.sipTotal}>₹ {sips.reduce((s, x) => s + (x.amount || 0), 0).toLocaleString('en-IN')}</Text>
+                <Text style={[styles.sipHeaderLabel, { color: colors.textSecondary }]}>MONTHLY SIP AMOUNT</Text>
+                <Text style={[styles.sipTotal, { color: colors.textPrimary }]}>₹ {sips.reduce((s, x) => s + (x.amount || 0), 0).toLocaleString('en-IN')}</Text>
               </View>
             </View>
 
-            <TouchableOpacity style={styles.upgradeRow}>
-              <Ionicons name="arrow-up-circle-outline" size={18} color={Colors.primary} />
-              <Text style={styles.upgradeText}>  Upgrade all your SIPs</Text>
-              <Ionicons name="chevron-forward" size={16} color={Colors.textTertiary} style={{ marginLeft: 'auto' }} />
+            <TouchableOpacity style={[styles.upgradeRow, { backgroundColor: colors.white, borderColor: colors.border }]}>
+              <Ionicons name="arrow-up-circle-outline" size={18} color={colors.green} />
+              <Text style={[styles.upgradeText, { color: colors.textPrimary }]}>  Upgrade all your SIPs</Text>
+              <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} style={{ marginLeft: 'auto' }} />
             </TouchableOpacity>
 
             <View style={styles.activeHeader}>
-              <Text style={styles.activeTitle}>Active SIPs ({sips.length})</Text>
-              <TouchableOpacity><Text style={styles.sortText}>≡  Sort by: Due Date</Text></TouchableOpacity>
+              <Text style={[styles.activeTitle, { color: colors.textPrimary }]}>Active SIPs ({sips.length})</Text>
+              <TouchableOpacity><Text style={[styles.sortText, { color: colors.textSecondary }]}>Sort by: Due Date</Text></TouchableOpacity>
             </View>
 
             {sips.map((s, i) => (
-              <TouchableOpacity key={i} style={styles.sipRow} onPress={() => router.push(`/(main)/sips/${s.sipId || i}`)}>
-                <View style={styles.sipLogo}>
+              <TouchableOpacity key={i} style={[styles.sipRow, { backgroundColor: colors.white }]} onPress={() => router.push(`/(main)/sips/${s.sipId || i}`)}>
+                <View style={[styles.sipLogo, { backgroundColor: colors.primary }]}>
                   <Text style={styles.sipLogoText}>{s.schemeName?.charAt(0) || 'F'}</Text>
                 </View>
                 <View style={styles.sipInfo}>
-                  <Text style={styles.sipName}>{s.schemeName}</Text>
-                  <Text style={styles.sipAmount}>₹{s.amount?.toLocaleString('en-IN')}</Text>
+                  <Text style={[styles.sipName, { color: colors.textPrimary }]}>{s.schemeName}</Text>
+                  <Text style={[styles.sipAmount, { color: colors.textSecondary }]}>₹{s.amount?.toLocaleString('en-IN')}</Text>
                 </View>
-                <View style={styles.sipDue}>
-                  <Text style={styles.sipDueDay}>{s.sipDay || 10}</Text>
-                  <Text style={styles.sipDueMonth}>{s.dueMonth || 'May'}</Text>
+                <View style={[styles.sipDue, { borderColor: colors.border }]}>
+                  <Text style={[styles.sipDueDay, { color: colors.textPrimary }]}>{s.sipDay || 10}</Text>
+                  <Text style={[styles.sipDueMonth, { color: colors.textSecondary }]}>{s.dueMonth || 'May'}</Text>
                 </View>
               </TouchableOpacity>
             ))}

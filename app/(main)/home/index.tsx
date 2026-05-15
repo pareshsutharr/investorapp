@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  Image, FlatList,
+  Image,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -9,6 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../../../constants/Colors';
 import { getAllFundsApi } from '../../../src/api/funds';
 import { useAuthStore } from '../../../src/store/authStore';
+import { useAppColors } from '../../../src/theme/appTheme';
 
 interface Fund {
   schemeCode: string;
@@ -21,6 +22,7 @@ interface Fund {
 export default function HomeScreen() {
   const router = useRouter();
   const { user } = useAuthStore();
+  const colors = useAppColors();
   const [popularFunds, setPopularFunds] = useState<Fund[]>([]);
 
   useEffect(() => {
@@ -30,16 +32,16 @@ export default function HomeScreen() {
   }, []);
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <View style={styles.header}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
+      <View style={[styles.header, { backgroundColor: colors.white }]}>
         <Image source={require('../../../assets/images/icon.png')} style={styles.logo} resizeMode="contain" />
         <View style={styles.headerRight}>
-          <TouchableOpacity style={styles.iconBtn}>
-            <Ionicons name="search-outline" size={22} color={Colors.textPrimary} />
+          <TouchableOpacity style={styles.iconBtn} onPress={() => router.push('/(main)/home/all-funds')}>
+            <Ionicons name="search-outline" size={22} color={colors.textPrimary} />
           </TouchableOpacity>
           <TouchableOpacity onPress={() => router.push('/profile')} style={styles.avatarBtn}>
-            <View style={styles.avatar}>
-              <Text style={styles.avatarText}>{user?.initials || 'U'}</Text>
+            <View style={[styles.avatar, { backgroundColor: colors.inputBg }]}>
+              <Text style={[styles.avatarText, { color: colors.textPrimary }]}>{user?.initials || 'U'}</Text>
             </View>
           </TouchableOpacity>
         </View>
@@ -47,7 +49,7 @@ export default function HomeScreen() {
 
       <ScrollView showsVerticalScrollIndicator={false}>
         {/* Power SIP Banner */}
-        <View style={styles.banner}>
+        <View style={[styles.banner, { backgroundColor: colors.primary }]}>
           <View style={styles.bannerContent}>
             <Text style={styles.bannerSub}>What if your SIP had more powers?</Text>
             <Text style={styles.bannerTitle}>PRESENTING{'\n'}POWER SIP</Text>
@@ -57,9 +59,9 @@ export default function HomeScreen() {
         {/* Popular Funds */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Popular Funds</Text>
+            <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Popular Funds</Text>
             <TouchableOpacity onPress={() => router.push('/(main)/home/all-funds')}>
-              <Text style={styles.viewAll}>View all &gt;</Text>
+              <Text style={[styles.viewAll, { color: colors.green }]}>View all &gt;</Text>
             </TouchableOpacity>
           </View>
 
@@ -67,17 +69,17 @@ export default function HomeScreen() {
             {(popularFunds.length > 0 ? popularFunds : DEMO_FUNDS).map((fund) => (
               <TouchableOpacity
                 key={fund.schemeCode}
-                style={styles.fundCard}
+                style={[styles.fundCard, { backgroundColor: colors.white, borderColor: colors.border }]}
                 onPress={() => router.push(`/(main)/home/fund/${fund.schemeCode}`)}
               >
-                <View style={styles.fundLogo}>
+                <View style={[styles.fundLogo, { backgroundColor: colors.primary }]}>
                   <Text style={styles.fundLogoText}>{fund.schemeName?.charAt(0) || 'F'}</Text>
                 </View>
-                <Text style={styles.fundName} numberOfLines={2}>{fund.schemeName}</Text>
-                <Text style={[styles.fundReturn, (fund.returns3Y || 0) >= 0 ? styles.positive : styles.negative]}>
+                <Text style={[styles.fundName, { color: colors.textPrimary }]} numberOfLines={2}>{fund.schemeName}</Text>
+                <Text style={[styles.fundReturn, { color: (fund.returns3Y || 0) >= 0 ? colors.green : colors.red }]}>
                   {(fund.returns3Y || 0) >= 0 ? '+' : ''}{(fund.returns3Y || 0).toFixed(2)}%
                 </Text>
-                <Text style={styles.returnPeriod}>3Y</Text>
+                <Text style={[styles.returnPeriod, { color: colors.textTertiary }]}>3Y</Text>
               </TouchableOpacity>
             ))}
           </View>
@@ -85,12 +87,12 @@ export default function HomeScreen() {
 
         {/* Collections */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Collections</Text>
+          <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Collections</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
             {COLLECTIONS.map((c) => (
-              <TouchableOpacity key={c.name} style={styles.collectionChip}>
+              <TouchableOpacity key={c.name} style={[styles.collectionChip, { backgroundColor: colors.white, borderColor: colors.border }]}>
                 <Text style={styles.collectionEmoji}>{c.emoji}</Text>
-                <Text style={styles.collectionName}>{c.name}</Text>
+                <Text style={[styles.collectionName, { color: colors.textPrimary }]}>{c.name}</Text>
               </TouchableOpacity>
             ))}
           </ScrollView>

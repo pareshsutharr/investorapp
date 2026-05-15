@@ -1,18 +1,20 @@
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '../../constants/Colors';
+import { useAppColors } from '../../src/theme/appTheme';
 
 export default function MainLayout() {
+  const colors = useAppColors();
+
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: Colors.primary,
-        tabBarInactiveTintColor: Colors.tabInactive,
+        tabBarActiveTintColor: colors.tabActive,
+        tabBarInactiveTintColor: colors.tabInactive,
         tabBarStyle: {
-          backgroundColor: Colors.white,
+          backgroundColor: colors.tabBar,
           borderTopWidth: 1,
-          borderTopColor: Colors.border,
+          borderTopColor: colors.border,
           height: 60,
           paddingBottom: 8,
         },
@@ -29,7 +31,7 @@ export default function MainLayout() {
       <Tabs.Screen
         name="dashboard"
         options={{
-          title: 'DARSHBOARD',
+          title: 'DASHBOARD',
           tabBarIcon: ({ color, size }) => <Ionicons name="grid-outline" size={size} color={color} />,
         }}
       />

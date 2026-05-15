@@ -3,13 +3,16 @@ import { View, Text, StyleSheet, ScrollView, ActivityIndicator } from 'react-nat
 import { SafeAreaView } from 'react-native-safe-area-context';
 import ScreenHeader from '../../src/components/common/ScreenHeader';
 import { Colors } from '../../constants/Colors';
-import { getClientProfileInfoApi } from '../../src/api/profile';
+import { getClientProfileInfoApi, unwrapApiData } from '../../src/api/profile';
 import { useAuthStore } from '../../src/store/authStore';
+import { useAppColors } from '../../src/theme/appTheme';
 
 function InfoRow({ label, value }: { label: string; value?: string | null }) {
+  const colors = useAppColors();
+
   return (
-    <View style={styles.row}>
-      <Text style={styles.label}>{label}</Text>
+    <View style={[styles.row, { borderBottomColor: colors.divider }]}>
+      <Text style={[styles.label, { color: colors.textSecondary }]}>{label}</Text>
       <Text style={styles.value}>{value || '—'}</Text>
     </View>
   );
@@ -17,6 +20,7 @@ function InfoRow({ label, value }: { label: string; value?: string | null }) {
 
 export default function ContactInfoScreen() {
   const { user } = useAuthStore();
+  const colors = useAppColors();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
@@ -25,23 +29,24 @@ export default function ContactInfoScreen() {
     getClientProfileInfoApi(clientId)
       .then((res) => {
         console.log('CONTACT INFO:', JSON.stringify(res.data, null, 2));
-        setData(res.data?.ClientProfileDetail || res.data?.Data?.Model || res.data);
+        setData(unwrapApiData(res.data));
       })
       .catch((err) => {
         console.error('CONTACT INFO ERROR:', JSON.stringify(err?.response?.data, null, 2));
+        setData({ PrimaryEmailId: user?.email || '', _fallback: true });
       })
       .finally(() => setLoading(false));
-  }, [user?.clientId]);
+  }, [user?.clientId, user?.email, user?.userId]);
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
       <ScreenHeader title="Contact Information" />
       {loading ? (
-        <View style={styles.center}><ActivityIndicator size="large" color={Colors.primary} /></View>
+        <View style={styles.center}><ActivityIndicator size="large" color={colors.green} /></View>
       ) : (
         <ScrollView contentContainerStyle={styles.container}>
-          <View style={styles.card}>
-            <Text style={styles.sectionTitle}>Contact Details</Text>
+          <View style={[styles.card, { backgroundColor: colors.white }]}>
+            <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Contact Details</Text>
             <InfoRow label="Primary Mobile" value={data?.PrimaryMobileNo} />
             <InfoRow label="Email ID" value={data?.PrimaryEmailId} />
             <InfoRow label="Alternate Mobile" value={data?.SecondaryMobileNo} />
@@ -51,29 +56,29 @@ export default function ContactInfoScreen() {
             <InfoRow label="Emergency No." value={data?.EmergencyMobileNo} />
           </View>
 
-          <View style={styles.card}>
-            <Text style={styles.sectionTitle}>Primary Address</Text>
+          <View style={[styles.card, { backgroundColor: colors.white }]}>
+            <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Primary Address</Text>
             <Text style={styles.addressText}>{data?.PrimaryAddress || '—'}</Text>
           </View>
 
           {!!data?.CommunicationAddress && (
-            <View style={styles.card}>
-              <Text style={styles.sectionTitle}>Communication Address</Text>
-              <Text style={styles.addressText}>{data.CommunicationAddress}</Text>
+            <View style={[styles.card, { backgroundColor: colors.white }]}>
+              <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Communication Address</Text>
+              <Text style={[styles.addressText, { color: colors.textPrimary }]}>{data.CommunicationAddress}</Text>
             </View>
           )}
 
           {!!data?.OfficeAddress && (
-            <View style={styles.card}>
-              <Text style={styles.sectionTitle}>Office Address</Text>
-              <Text style={styles.addressText}>{data.OfficeAddress}</Text>
+            <View style={[styles.card, { backgroundColor: colors.white }]}>
+              <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Office Address</Text>
+              <Text style={[styles.addressText, { color: colors.textPrimary }]}>{data.OfficeAddress}</Text>
             </View>
           )}
 
           {!!data?.NriAddress && (
-            <View style={styles.card}>
-              <Text style={styles.sectionTitle}>NRI Address</Text>
-              <Text style={styles.addressText}>{data.NriAddress}</Text>
+            <View style={[styles.card, { backgroundColor: colors.white }]}>
+              <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>NRI Address</Text>
+              <Text style={[styles.addressText, { color: colors.textPrimary }]}>{data.NriAddress}</Text>
             </View>
           )}
         </ScrollView>

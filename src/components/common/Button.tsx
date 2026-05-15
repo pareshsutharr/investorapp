@@ -6,8 +6,9 @@ import {
   ActivityIndicator,
   ViewStyle,
   TextStyle,
+  StyleProp,
 } from 'react-native';
-import { Colors } from '../../../constants/Colors';
+import { useAppColors, useIsDarkMode } from '../../theme/appTheme';
 
 interface ButtonProps {
   title: string;
@@ -15,8 +16,8 @@ interface ButtonProps {
   variant?: 'primary' | 'secondary' | 'green' | 'outline';
   loading?: boolean;
   disabled?: boolean;
-  style?: ViewStyle;
-  textStyle?: TextStyle;
+  style?: StyleProp<ViewStyle>;
+  textStyle?: StyleProp<TextStyle>;
 }
 
 export default function Button({
@@ -29,12 +30,27 @@ export default function Button({
   textStyle,
 }: ButtonProps) {
   const isDisabled = disabled || loading;
+  const colors = useAppColors();
+  const isDarkMode = useIsDarkMode();
+  const outlineColor = isDarkMode ? colors.textPrimary : colors.primary;
+  const variantStyles = {
+    primary: { backgroundColor: colors.primary },
+    secondary: { backgroundColor: colors.green },
+    green: { backgroundColor: colors.green },
+    outline: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: outlineColor },
+  };
+  const textStyles = {
+    primary: { color: '#FFFFFF' },
+    secondary: { color: '#FFFFFF' },
+    green: { color: '#FFFFFF' },
+    outline: { color: outlineColor },
+  };
 
   return (
     <TouchableOpacity
       style={[
         styles.base,
-        styles[variant],
+        variantStyles[variant],
         isDisabled && styles.disabled,
         style,
       ]}
@@ -43,9 +59,9 @@ export default function Button({
       activeOpacity={0.8}
     >
       {loading ? (
-        <ActivityIndicator color={variant === 'outline' ? Colors.primary : Colors.white} />
+        <ActivityIndicator color={variant === 'outline' ? outlineColor : '#FFFFFF'} />
       ) : (
-        <Text style={[styles.text, styles[`${variant}Text`], textStyle]}>{title}</Text>
+        <Text style={[styles.text, textStyles[variant], textStyle]}>{title}</Text>
       )}
     </TouchableOpacity>
   );
@@ -59,14 +75,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 16,
   },
-  primary: { backgroundColor: Colors.primary },
-  secondary: { backgroundColor: Colors.green },
-  green: { backgroundColor: Colors.green },
-  outline: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: Colors.primary },
   disabled: { opacity: 0.5 },
   text: { fontSize: 14, fontWeight: '700', letterSpacing: 0.5 },
-  primaryText: { color: Colors.white },
-  secondaryText: { color: Colors.white },
-  greenText: { color: Colors.white },
-  outlineText: { color: Colors.primary },
 });

@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Alert } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../../../../../constants/Colors';
 import { placeOneTimeOrderApi } from '../../../../../src/api/portfolio';
+import { getFundDetailApi } from '../../../../../src/api/funds';
 import Button from '../../../../../src/components/common/Button';
 
 const QUICK_AMOUNTS = [5000, 10000, 30000];
@@ -15,6 +16,17 @@ export default function OneTimeInvestScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [amount, setAmount] = useState('0');
   const [loading, setLoading] = useState(false);
+  const [fundName, setFundName] = useState('');
+
+  useEffect(() => {
+    if (!id) return;
+    getFundDetailApi(id)
+      .then((res) => {
+        const name = res.data?.data?.schemeName || res.data?.Data?.SchemeName || res.data?.schemeName || '';
+        if (name) setFundName(name);
+      })
+      .catch(() => {});
+  }, [id]);
 
   const handleKey = (k: string) => {
     if (k === '⌫') {
@@ -51,7 +63,7 @@ export default function OneTimeInvestScreen() {
         </TouchableOpacity>
         <View style={styles.headerMeta}>
           <Text style={styles.headerTitle}>One-Time</Text>
-          <Text style={styles.headerSub}>Nippon India Growth Mid Cap Fund Direct Growth</Text>
+          {fundName ? <Text style={styles.headerSub} numberOfLines={2}>{fundName}</Text> : null}
         </View>
       </View>
 

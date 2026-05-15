@@ -4,11 +4,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import ScreenHeader from '../../src/components/common/ScreenHeader';
 import { Colors } from '../../constants/Colors';
-import { getClientProfileInfoApi } from '../../src/api/profile';
+import { getClientProfileInfoApi, unwrapApiData } from '../../src/api/profile';
 import { useAuthStore } from '../../src/store/authStore';
+import { useAppColors } from '../../src/theme/appTheme';
 
 export default function RMDetailsScreen() {
   const { user } = useAuthStore();
+  const colors = useAppColors();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
@@ -17,13 +19,14 @@ export default function RMDetailsScreen() {
     getClientProfileInfoApi(clientId)
       .then((res) => {
         console.log('RM DETAILS:', JSON.stringify(res.data, null, 2));
-        setData(res.data?.ClientProfileDetail || res.data?.Data?.Model || res.data);
+        setData(unwrapApiData(res.data));
       })
       .catch((err) => {
         console.error('RM DETAILS ERROR:', JSON.stringify(err?.response?.data, null, 2));
+        setData({});
       })
       .finally(() => setLoading(false));
-  }, [user?.clientId]);
+  }, [user?.clientId, user?.userId]);
 
   const rmName = data?.RMName;
   const rmMobile = data?.RMMobileNo;
@@ -31,53 +34,53 @@ export default function RMDetailsScreen() {
   const hasRM = !!(rmName || rmMobile || rmEmail);
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
       <ScreenHeader title="RM Details" />
       {loading ? (
-        <View style={styles.center}><ActivityIndicator size="large" color={Colors.primary} /></View>
+        <View style={styles.center}><ActivityIndicator size="large" color={colors.green} /></View>
       ) : (
         <ScrollView contentContainerStyle={styles.container}>
           {hasRM ? (
-            <View style={styles.card}>
+            <View style={[styles.card, { backgroundColor: colors.white }]}>
               <View style={styles.avatarRow}>
-                <View style={styles.avatar}>
+                <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
                   <Text style={styles.avatarText}>{(rmName || 'R').charAt(0).toUpperCase()}</Text>
                 </View>
                 <View style={styles.nameBlock}>
-                  <Text style={styles.rmName}>{rmName || 'Relationship Manager'}</Text>
-                  <Text style={styles.rmSub}>Your dedicated advisor</Text>
+                  <Text style={[styles.rmName, { color: colors.textPrimary }]}>{rmName || 'Relationship Manager'}</Text>
+                  <Text style={[styles.rmSub, { color: colors.textSecondary }]}>Your dedicated advisor</Text>
                 </View>
               </View>
 
               {rmMobile ? (
-                <TouchableOpacity style={styles.contactRow} onPress={() => Linking.openURL(`tel:${rmMobile}`)}>
-                  <Ionicons name="call-outline" size={18} color={Colors.primary} />
-                  <Text style={styles.contactText}>{rmMobile}</Text>
-                  <Ionicons name="chevron-forward" size={16} color={Colors.textTertiary} style={{ marginLeft: 'auto' }} />
+                <TouchableOpacity style={[styles.contactRow, { borderTopColor: colors.divider }]} onPress={() => Linking.openURL(`tel:${rmMobile}`)}>
+                  <Ionicons name="call-outline" size={18} color={colors.green} />
+                  <Text style={[styles.contactText, { color: colors.textPrimary }]}>{rmMobile}</Text>
+                  <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} style={{ marginLeft: 'auto' }} />
                 </TouchableOpacity>
               ) : null}
 
               {rmEmail ? (
-                <TouchableOpacity style={styles.contactRow} onPress={() => Linking.openURL(`mailto:${rmEmail}`)}>
-                  <Ionicons name="mail-outline" size={18} color={Colors.primary} />
-                  <Text style={styles.contactText}>{rmEmail}</Text>
-                  <Ionicons name="chevron-forward" size={16} color={Colors.textTertiary} style={{ marginLeft: 'auto' }} />
+                <TouchableOpacity style={[styles.contactRow, { borderTopColor: colors.divider }]} onPress={() => Linking.openURL(`mailto:${rmEmail}`)}>
+                  <Ionicons name="mail-outline" size={18} color={colors.green} />
+                  <Text style={[styles.contactText, { color: colors.textPrimary }]}>{rmEmail}</Text>
+                  <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} style={{ marginLeft: 'auto' }} />
                 </TouchableOpacity>
               ) : null}
             </View>
           ) : (
-            <View style={styles.noRMCard}>
-              <Ionicons name="person-outline" size={40} color={Colors.textTertiary} />
-              <Text style={styles.noRMTitle}>No RM Assigned</Text>
-              <Text style={styles.noRMSub}>Contact support for assistance</Text>
+            <View style={[styles.noRMCard, { backgroundColor: colors.white }]}>
+              <Ionicons name="person-outline" size={40} color={colors.textTertiary} />
+              <Text style={[styles.noRMTitle, { color: colors.textPrimary }]}>No RM Assigned</Text>
+              <Text style={[styles.noRMSub, { color: colors.textSecondary }]}>Contact support for assistance</Text>
             </View>
           )}
 
-          <View style={styles.supportCard}>
-            <Text style={styles.supportTitle}>Support</Text>
-            <TouchableOpacity style={styles.contactRow} onPress={() => Linking.openURL('mailto:mf@growthavenues.co.in')}>
-              <Ionicons name="mail-outline" size={18} color={Colors.primary} />
-              <Text style={styles.contactText}>mf@growthavenues.co.in</Text>
+          <View style={[styles.supportCard, { backgroundColor: colors.white }]}>
+            <Text style={[styles.supportTitle, { color: colors.textPrimary }]}>Support</Text>
+            <TouchableOpacity style={[styles.contactRow, { borderTopColor: colors.divider }]} onPress={() => Linking.openURL('mailto:mf@growthavenues.co.in')}>
+              <Ionicons name="mail-outline" size={18} color={colors.green} />
+              <Text style={[styles.contactText, { color: colors.textPrimary }]}>mf@growthavenues.co.in</Text>
             </TouchableOpacity>
           </View>
         </ScrollView>

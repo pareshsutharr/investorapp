@@ -5,32 +5,43 @@ import { Ionicons } from '@expo/vector-icons';
 import ScreenHeader from '../../src/components/common/ScreenHeader';
 import Input from '../../src/components/common/Input';
 import Button from '../../src/components/common/Button';
-import { Colors } from '../../constants/Colors';
+import { useAppColors, AppColors } from '../../src/theme/appTheme';
+import { SITE_ID } from '../../constants/Endpoints';
 import { changePasswordApi } from '../../src/api/auth';
-import { getClientProfileInfoApi } from '../../src/api/profile';
+import { getClientProfileInfoApi, unwrapApiData } from '../../src/api/profile';
 import { useAuthStore } from '../../src/store/authStore';
+import { getEffectiveClientId, hasStaleClientId } from '../../src/utils/client';
 import { useRouter } from 'expo-router';
 
 export default function ChangePasswordScreen() {
   const router = useRouter();
+  const colors = useAppColors();
   const { user } = useAuthStore();
   const [form, setForm] = useState({ current: '', newPass: '', confirm: '' });
   const [loading, setLoading] = useState(false);
   const [mobileNo, setMobileNo] = useState('');
+  const [profileEmail, setProfileEmail] = useState('');
+  const [profileUserName, setProfileUserName] = useState('');
   const set = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
+
+  const styles = makeStyles(colors);
 
   // Fetch mobile number from profile (server identifies users by MobileNo)
   useEffect(() => {
-    const clientId = user?.clientId || user?.userId || '';
+    const clientId = getEffectiveClientId(user);
     if (!clientId) return;
     getClientProfileInfoApi(clientId)
       .then((res) => {
-        const data = res.data?.ClientProfileDetail || res.data?.Data?.Model || res.data;
+        const data = unwrapApiData(res.data);
         const mobile = data?.PrimaryMobileNo || data?.MobileNo || data?.Mobile || '';
+        const email = data?.PrimaryEmailId || data?.EmailId || data?.Email || '';
+        const userName = data?.UserName || data?.ClientMasterCode || '';
         setMobileNo(mobile);
+        setProfileEmail(email);
+        setProfileUserName(userName);
       })
       .catch(() => {});
-  }, [user?.clientId]);
+  }, [user]);
 
   const handleChange = async () => {
     if (!form.current.trim()) {
@@ -49,16 +60,23 @@ export default function ChangePasswordScreen() {
       Alert.alert('Error', 'New password must be different from your current password');
       return;
     }
+    if (!getEffectiveClientId(user) || hasStaleClientId(user)) {
+      Alert.alert('Login Required', 'Please log in again before changing your password.');
+      return;
+    }
 
     setLoading(true);
     try {
-      console.log('[CHANGE PASSWORD] clientId:', user?.clientId, 'email:', user?.email, 'mobile:', mobileNo);
+      const clientId = getEffectiveClientId(user);
+      const userName = user?.userName || profileUserName || `CDB-${SITE_ID}-${clientId}`;
+      const emailId = user?.email || profileEmail;
+      console.log('[CHANGE PASSWORD] clientId:', clientId, 'userId:', user?.userId, 'userName:', userName, 'email:', emailId, 'mobile:', mobileNo);
 
       const res = await changePasswordApi({
-        clientId: user?.clientId || '',
+        clientId,
         userId: user?.userId || '',
-        userName: user?.userName || '',
-        emailId: user?.email || '',
+        userName,
+        emailId,
         mobileNo,
         currentPassword: form.current,
         newPassword: form.newPass,
@@ -117,7 +135,7 @@ export default function ChangePasswordScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.iconCircle}>
-            <Ionicons name="lock-closed-outline" size={32} color={Colors.primary} />
+            <Ionicons name="lock-closed-outline" size={32} color={colors.primary} />
           </View>
 
           <Text style={styles.hint}>
@@ -161,9 +179,9 @@ export default function ChangePasswordScreen() {
               <Ionicons
                 name={passwordsMatch ? 'checkmark-circle' : 'close-circle'}
                 size={16}
-                color={passwordsMatch ? Colors.green : Colors.red}
+                color={passwordsMatch ? colors.green : colors.red}
               />
-              <Text style={[styles.matchText, { color: passwordsMatch ? Colors.green : Colors.red }]}>
+              <Text style={[styles.matchText, { color: passwordsMatch ? colors.green : colors.red }]}>
                 {passwordsMatch ? 'Passwords match' : 'Passwords do not match'}
               </Text>
             </View>
@@ -182,32 +200,34 @@ export default function ChangePasswordScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: Colors.white },
-  container: { padding: 24, paddingBottom: 40 },
-  iconCircle: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: Colors.primary + '12',
-    alignSelf: 'center',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
-  },
-  hint: {
-    fontSize: 13,
-    color: Colors.textSecondary,
-    textAlign: 'center',
-    lineHeight: 20,
-    marginBottom: 24,
-  },
-  matchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: -4,
-    marginBottom: 4,
-  },
-  matchText: { fontSize: 12, fontWeight: '500' },
-});
+function makeStyles(colors: AppColors) {
+  return StyleSheet.create({
+    safe: { flex: 1, backgroundColor: colors.white },
+    container: { padding: 24, paddingBottom: 40 },
+    iconCircle: {
+      width: 72,
+      height: 72,
+      borderRadius: 36,
+      backgroundColor: colors.primary + '12',
+      alignSelf: 'center',
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 16,
+    },
+    hint: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      textAlign: 'center',
+      lineHeight: 20,
+      marginBottom: 24,
+    },
+    matchRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      marginTop: -4,
+      marginBottom: 4,
+    },
+    matchText: { fontSize: 12, fontWeight: '500' },
+  });
+}

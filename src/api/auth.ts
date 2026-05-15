@@ -43,7 +43,7 @@ export const loginApi = async (data: LoginPayload) => {
   return api.post(Endpoints.LOGIN, body);
 };
 
-export const changePasswordApi = (data: {
+type ChangePasswordPayload = {
   clientId: string;
   userId: string;
   userName: string;
@@ -52,20 +52,69 @@ export const changePasswordApi = (data: {
   currentPassword: string;
   newPassword: string;
   confirmPassword: string;
-}) =>
-  api.post(Endpoints.CHANGE_PASSWORD, {
-    id: Number(data.clientId) || Number(data.userId) || 0,
-    UserName: data.userName,
-    MobileNo: data.mobileNo || '',
-    EmailId: data.emailId,
-    OldPassword: data.currentPassword,
-    oldpassword: data.currentPassword,
-    password: data.newPassword,
-    NewPassword: data.newPassword,
-    ConfirmPassword: data.confirmPassword,
-    usertype: 'client',
-    SiteId: SITE_ID,
-  });
+};
+
+const isUserNotRegistered = (body: any) => {
+  const message = String(
+    body?.Error ??
+    body?.error ??
+    body?.Message ??
+    body?.message ??
+    ''
+  ).toLowerCase();
+
+  return body?.Success === false && message.includes('user is not registered');
+};
+
+const passwordBody = (data: ChangePasswordPayload, id?: string | number) => ({
+  ...(id ? { id: Number(id) || 0, ID: Number(id) || 0 } : {}),
+  ClientId: Number(data.clientId) || 0,
+  clientId: Number(data.clientId) || 0,
+  UserId: Number(data.userId) || 0,
+  userId: Number(data.userId) || 0,
+  UserName: data.userName,
+  username: data.userName,
+  userName: data.userName,
+  MobileNo: data.mobileNo || '',
+  mobileNo: data.mobileNo || '',
+  Mobile: data.mobileNo || '',
+  EmailId: data.emailId,
+  emailId: data.emailId,
+  EmailID: data.emailId,
+  Email: data.emailId,
+  OldPassword: data.currentPassword,
+  oldpassword: data.currentPassword,
+  oldPassword: data.currentPassword,
+  password: data.newPassword,
+  NewPassword: data.newPassword,
+  newPassword: data.newPassword,
+  ConfirmPassword: data.confirmPassword,
+  confirmPassword: data.confirmPassword,
+  usertype: 'client',
+  UserType: 'client',
+  SiteId: SITE_ID,
+  siteId: SITE_ID,
+});
+
+export const changePasswordApi = async (data: ChangePasswordPayload) => {
+  const ids = [
+    data.clientId,
+    data.userId,
+    data.userName?.includes('-') ? data.userName.split('-').pop() : '',
+  ].filter(Boolean);
+  const uniqueIds = Array.from(new Set(ids));
+  const candidateIds = uniqueIds.length ? uniqueIds : ['0'];
+
+  let response = await api.post(Endpoints.CHANGE_PASSWORD, passwordBody(data, candidateIds[0]));
+  if (!isUserNotRegistered(response.data)) return response;
+
+  for (const id of candidateIds.slice(1)) {
+    response = await api.post(Endpoints.CHANGE_PASSWORD, passwordBody(data, id));
+    if (!isUserNotRegistered(response.data)) return response;
+  }
+
+  return api.post(Endpoints.CHANGE_PASSWORD, passwordBody(data));
+};
 
 // OTP
 export const sendEmailOTPApi = (emailId: string) =>
@@ -148,3 +197,13 @@ export const saveSignatureApi = (data: { signatureImage: string }) =>
 
 export const setMPinApi = (pin: string) =>
   api.post(Endpoints.SET_PIN, { mPin: pin });
+
+export const forgotPasswordApi = (emailId: string) =>
+  api.post(Endpoints.FORGOT_PASSWORD, { emailId, siteId: SITE_ID });
+
+export const resetPasswordApi = (data: {
+  emailId: string;
+  otp: string;
+  newPassword: string;
+  confirmPassword: string;
+}) => api.post(Endpoints.RESET_PASSWORD, { ...data, siteId: SITE_ID });

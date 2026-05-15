@@ -7,7 +7,7 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import ScreenHeader from '../../../src/components/common/ScreenHeader';
-import { Colors } from '../../../constants/Colors';
+import { useAppColors, AppColors } from '../../../src/theme/appTheme';
 import { getRiskProfileListApi, retriggerRiskProfileEmailApi } from '../../../src/api/profile';
 import { useAuthStore } from '../../../src/store/authStore';
 import { getEffectiveClientId, getEffectiveSiteMemberId, hasStaleClientId } from '../../../src/utils/client';
@@ -41,6 +41,8 @@ function formatDateTime(val: any): string | null {
 
 export default function RiskProfileScreen() {
   const router = useRouter();
+  const colors = useAppColors();
+  const styles = makeStyles(colors);
   const { user } = useAuthStore();
 
   const [profiles, setProfiles] = useState<any[]>([]);
@@ -111,18 +113,18 @@ export default function RiskProfileScreen() {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={Colors.primary} />
+          <ActivityIndicator size="large" color={colors.primary} />
         </View>
       ) : (
         <ScrollView
           contentContainerStyle={styles.container}
           showsVerticalScrollIndicator={false}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.primary} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
         >
           {/* Decorative icon header */}
           <View style={styles.iconHeader}>
             <View style={styles.iconCircle}>
-              <Ionicons name="stats-chart" size={36} color={Colors.textSecondary} />
+              <Ionicons name="stats-chart" size={36} color={colors.textSecondary} />
             </View>
           </View>
 
@@ -135,11 +137,9 @@ export default function RiskProfileScreen() {
             </View>
           ) : (
             profiles.map((p: any, i: number) => {
-              // Confirmed field names from API response
               const riskType = p.RiskName || p.RiskType || p.RiskProfile || `Profile ${i + 1}`;
               const createdDT = formatDateTime(p.CreatedAt || p.AddDate);
               const expiryDT = formatDateTime(p.ExpiresOn || p.ExpiryDate);
-              // Status: 0 = pending/not approved, 1 = approved
               const isApproved = p.Status === 1 || p.Status === '1' || p.IsActive === true;
               const pid = String(p.ID || p.Id || p.RiskProfileId || i);
 
@@ -157,7 +157,7 @@ export default function RiskProfileScreen() {
                   <View style={styles.cardTopRow}>
                     <Text style={styles.cardTitle}>{riskType}</Text>
                     <View style={styles.eyeCircle}>
-                      <Ionicons name="eye-outline" size={18} color={Colors.textSecondary} />
+                      <Ionicons name="eye-outline" size={18} color={colors.textSecondary} />
                     </View>
                   </View>
 
@@ -199,10 +199,10 @@ export default function RiskProfileScreen() {
                         disabled={retriggeringId === pid}
                       >
                         {retriggeringId === pid ? (
-                          <ActivityIndicator size="small" color={Colors.primary} />
+                          <ActivityIndicator size="small" color={colors.primary} />
                         ) : (
                           <>
-                            <Ionicons name="mail-outline" size={14} color={Colors.primary} />
+                            <Ionicons name="mail-outline" size={14} color={colors.primary} />
                             <Text style={styles.retriggerText}>Re-Trigger Email</Text>
                           </>
                         )}
@@ -222,129 +222,131 @@ export default function RiskProfileScreen() {
         onPress={() => router.push('/profile/risk-profile/questionnaire')}
         activeOpacity={0.85}
       >
-        <Ionicons name="add" size={28} color={Colors.white} />
+        <Ionicons name="add" size={28} color={colors.white} />
       </TouchableOpacity>
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: Colors.background },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  container: { padding: 16, paddingBottom: 100 },
+function makeStyles(colors: AppColors) {
+  return StyleSheet.create({
+    safe: { flex: 1, backgroundColor: colors.background },
+    center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+    container: { padding: 16, paddingBottom: 100 },
 
-  iconHeader: { alignItems: 'center', marginBottom: 20 },
-  iconCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: Colors.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
-  },
+    iconHeader: { alignItems: 'center', marginBottom: 20 },
+    iconCircle: {
+      width: 80,
+      height: 80,
+      borderRadius: 40,
+      backgroundColor: colors.white,
+      alignItems: 'center',
+      justifyContent: 'center',
+      shadowColor: '#000',
+      shadowOpacity: 0.06,
+      shadowRadius: 8,
+      shadowOffset: { width: 0, height: 2 },
+      elevation: 2,
+    },
 
-  emptyCard: {
-    backgroundColor: Colors.white,
-    borderRadius: 14,
-    padding: 32,
-    alignItems: 'center',
-    gap: 10,
-  },
-  emptyTitle: { fontSize: 16, fontWeight: '700', color: Colors.textPrimary },
-  emptySub: { fontSize: 13, color: Colors.textSecondary, textAlign: 'center', lineHeight: 20 },
+    emptyCard: {
+      backgroundColor: colors.white,
+      borderRadius: 14,
+      padding: 32,
+      alignItems: 'center',
+      gap: 10,
+    },
+    emptyTitle: { fontSize: 16, fontWeight: '700', color: colors.textPrimary },
+    emptySub: { fontSize: 13, color: colors.textSecondary, textAlign: 'center', lineHeight: 20 },
 
-  card: {
-    backgroundColor: Colors.white,
-    borderRadius: 14,
-    padding: 16,
-    marginBottom: 12,
-    shadowColor: '#000',
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 1 },
-    elevation: 1,
-  },
-  cardTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 14,
-  },
-  cardTitle: {
-    fontSize: 17,
-    fontWeight: '600',
-    color: Colors.textPrimary,
-  },
-  eyeCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+    card: {
+      backgroundColor: colors.white,
+      borderRadius: 14,
+      padding: 16,
+      marginBottom: 12,
+      shadowColor: '#000',
+      shadowOpacity: 0.04,
+      shadowRadius: 6,
+      shadowOffset: { width: 0, height: 1 },
+      elevation: 1,
+    },
+    cardTopRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: 14,
+    },
+    cardTitle: {
+      fontSize: 17,
+      fontWeight: '600',
+      color: colors.textPrimary,
+    },
+    eyeCircle: {
+      width: 34,
+      height: 34,
+      borderRadius: 17,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
 
-  cardDateRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
-  cardDateCol: { flex: 1 },
-  cardDateLabel: { fontSize: 11, color: Colors.textTertiary, marginBottom: 3 },
-  cardDateValue: { fontSize: 12, fontWeight: '700', color: Colors.textPrimary },
+    cardDateRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      marginBottom: 12,
+    },
+    cardDateCol: { flex: 1 },
+    cardDateLabel: { fontSize: 11, color: colors.textTertiary, marginBottom: 3 },
+    cardDateValue: { fontSize: 12, fontWeight: '700', color: colors.textPrimary },
 
-  statusRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 4,
-  },
-  approvedBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  approvedText: { fontSize: 13, fontWeight: '600', color: '#27AE60' },
-  pendingBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  pendingText: { fontSize: 13, fontWeight: '600', color: '#E67E22' },
-  retriggerBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: Colors.primary,
-    minWidth: 44,
-    justifyContent: 'center',
-  },
-  retriggerText: { fontSize: 12, fontWeight: '600', color: Colors.primary },
+    statusRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginTop: 4,
+    },
+    approvedBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+    },
+    approvedText: { fontSize: 13, fontWeight: '600', color: '#27AE60' },
+    pendingBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+    },
+    pendingText: { fontSize: 13, fontWeight: '600', color: '#E67E22' },
+    retriggerBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 8,
+      borderWidth: 1,
+      borderColor: colors.primary,
+      minWidth: 44,
+      justifyContent: 'center',
+    },
+    retriggerText: { fontSize: 12, fontWeight: '600', color: colors.primary },
 
-  fab: {
-    position: 'absolute',
-    bottom: 28,
-    right: 20,
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: Colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: Colors.primary,
-    shadowOpacity: 0.4,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 6,
-  },
-});
+    fab: {
+      position: 'absolute',
+      bottom: 28,
+      right: 20,
+      width: 52,
+      height: 52,
+      borderRadius: 26,
+      backgroundColor: colors.primary,
+      alignItems: 'center',
+      justifyContent: 'center',
+      shadowColor: colors.primary,
+      shadowOpacity: 0.4,
+      shadowRadius: 8,
+      shadowOffset: { width: 0, height: 4 },
+      elevation: 6,
+    },
+  });
+}

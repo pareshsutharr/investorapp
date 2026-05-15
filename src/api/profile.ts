@@ -3,12 +3,72 @@ import { BASE_URL, Endpoints, SITE_ID } from '../../constants/Endpoints';
 
 export const getProfileApi = () => api.post(Endpoints.PROFILE, {});
 
+export function unwrapApiData<T = any>(data: any): T {
+  return (
+    data?.ClientProfileDetail ??
+    data?.Data?.Model ??
+    data?.Data?.data ??
+    data?.Data ??
+    data?.Model ??
+    data?.data ??
+    data
+  ) as T;
+}
+
+export function unwrapApiList<T = any>(data: any): T[] {
+  const unwrapped = unwrapApiData(data);
+  if (Array.isArray(unwrapped)) return unwrapped;
+  if (Array.isArray(data?.Items)) return data.Items;
+  if (Array.isArray(data?.Data?.Items)) return data.Data.Items;
+  if (Array.isArray(data?.result)) return data.result;
+  return unwrapped ? [unwrapped] : [];
+}
+
 // Confirmed GET endpoints from API docs — require clientId + SiteId
 export const getClientProfileInfoApi = (clientId: string) =>
   api.get(Endpoints.GET_CLIENT_PROFILE_INFO, { params: { clientId, SiteId: SITE_ID } });
 
 export const getClientTradingDetailApi = (clientId: string) =>
   api.get(Endpoints.GET_CLIENT_TRADING_DETAIL, { params: { clientId, SiteId: SITE_ID } });
+
+export const getClientAppByClientIdApi = (clientId: string) =>
+  api.get(Endpoints.GET_CLIENT_APP, { params: { ClientId: clientId, SiteId: SITE_ID } });
+
+export const updateClientExecuteTypeInClientApi = (
+  clientId: string | number,
+  clientExecuteTypeId: string | number,
+) =>
+  api.post(Endpoints.UPDATE_CLIENT_EXECUTE_TYPE, {
+    ClientId: Number(clientId),
+    SiteId: SITE_ID,
+    ClientExecuteTypeId: Number(clientExecuteTypeId),
+  });
+
+export const getMenuFeatureMappingApi = (menuId: string | number, siteTypeId: string | number) =>
+  api.get(Endpoints.GET_MENU_FEATURE_MAPPING, {
+    params: { MenuId: menuId, SiteTypeId: siteTypeId },
+  });
+
+export const getAssetAllocationApi = () =>
+  api.get(Endpoints.GET_ASSET_ALLOCATION, { params: { siteId: SITE_ID } });
+
+export const getBenchmarksApi = () => api.get(Endpoints.GET_BENCHMARKS);
+
+export const getStateCodesApi = (data: {
+  BSE?: number;
+  NSE?: number;
+  MFU?: number;
+  ClientRegType: number;
+}) =>
+  api.post(Endpoints.GET_STATE_CODES, {
+    BSE: data.BSE ?? 0,
+    NSE: data.NSE ?? 0,
+    MFU: data.MFU ?? 0,
+    ClientRegType: data.ClientRegType,
+  });
+
+export const getClientSecuritiesWebApi = (clientId: string) =>
+  api.get(Endpoints.CLIENT_SECURITIES, { params: { clientId } });
 
 // Fallback simple GET endpoints (no clientId needed — server uses Bearer token)
 export const getPersonalInfoApi = () => api.get(Endpoints.PERSONAL_INFO);
@@ -250,19 +310,221 @@ export const getDocumentsApi = () => api.post(Endpoints.DOCUMENTS_LIST, {});
 export const deleteDocumentApi = (documentId: string) =>
   api.post(Endpoints.DOCUMENT_DELETE, { documentId });
 
-export const getMandateListApi = () => api.post(Endpoints.MANDATE_LIST, {});
+export interface BankAccount {
+  ID?: number;
+  Id?: number;
+  BankdetailId?: number;
+  BankDetailId?: number;
+  ClientId?: number;
+  ClientTradeId?: number;
+  ClientTradeID?: number;
+  ClientTradingDetailId?: number;
+  ClientTradingDetailID?: number;
+  CLIENTNAME?: string;
+  ClientName?: string;
+  BankName?: string;
+  BranchName?: string;
+  AccNo?: string;
+  AccountNo?: string;
+  IFSCCode?: string;
+  IFSC?: string;
+  Status?: string;
+  MicrCode?: string;
+  AccTypeCode?: string;
+  AccountType?: string;
+  UCC?: string;
+  TradeCode?: string;
+  ArnNo?: string;
+}
+
+export interface MandateCredential {
+  UserId?: string;
+  MemberId?: string;
+  Password?: string;
+  PassKey?: string;
+  EuinNo?: string;
+}
+
+export const getMandateListApi = (
+  clientId: string,
+  options?: {
+    clientTradeId?: string;
+    pageIndex?: number;
+    pageSize?: number;
+    searchText?: string;
+    mandateType?: number;
+    isBroker?: number;
+    sortColumn?: string;
+    sortDirection?: 'asc' | 'desc';
+  },
+) =>
+  api.get(Endpoints.MANDATE_LIST, {
+    params: {
+      SiteId: SITE_ID,
+      ClientId: clientId,
+      ...(options?.clientTradeId ? { ClientTradeId: options.clientTradeId } : {}),
+      bankStatus: 2,
+      IsBroker: options?.isBroker ?? 0,
+      sortDirection: options?.sortDirection ?? 'desc',
+      sortColumn: options?.sortColumn ?? 'CLIENTNAME',
+      pageIndex: options?.pageIndex ?? 0,
+      pageSize: options?.pageSize ?? 50,
+      searchTex: options?.searchText ?? '',
+      MandateType: options?.mandateType ?? 2,
+    },
+    headers: {
+      'x-request-guid': requestGuid(),
+      'x-session-guid': requestGuid(),
+    },
+  });
+
+export const getBrokerMandateLinksApi = (clientId: string) =>
+  api.get(Endpoints.MANDATE_BROKER_LINKS, {
+    params: { ClientId: clientId },
+    headers: {
+      'x-request-guid': requestGuid(),
+      'x-session-guid': requestGuid(),
+    },
+  });
+
+export const getMandateBanksApi = (clientId: string, clientTradeId?: string) =>
+  api.get<BankAccount[]>(Endpoints.MANDATE_BANKS, {
+    params: {
+      siteId: SITE_ID,
+      clientId,
+      ...(clientTradeId ? { clientTradeId } : {}),
+      bankStatus: 2,
+    },
+    headers: {
+      'x-request-guid': requestGuid(),
+      'x-session-guid': requestGuid(),
+    },
+  });
+
+export const getMandateUserCredentialsApi = (siteMemberId?: string) =>
+  api.get<MandateCredential[]>(Endpoints.MANDATE_USER_CREDENTIALS, {
+    params: {
+      siteId: SITE_ID,
+      ...(siteMemberId ? { SiteMemberId: siteMemberId } : {}),
+    },
+    headers: {
+      'x-request-guid': requestGuid(),
+      'x-session-guid': requestGuid(),
+    },
+  });
+
+export const getMandateChannelTypesApi = (bankDetailId: string, exchangeTypeId = 1) =>
+  api.get(Endpoints.MANDATE_CHANNEL_TYPES, {
+    params: {
+      BankdetailId: bankDetailId,
+      SiteId: SITE_ID,
+      ExchangeTypeId: exchangeTypeId,
+    },
+    headers: {
+      'x-request-guid': requestGuid(),
+      'x-session-guid': requestGuid(),
+    },
+  });
+
+export const checkMandateSiteApi = () =>
+  api.get(Endpoints.MANDATE_CHECK_SITE, {
+    params: { siteId: SITE_ID },
+    headers: {
+      'x-request-guid': requestGuid(),
+      'x-session-guid': requestGuid(),
+    },
+  });
 
 export const addMandateApi = (data: {
-  mandateType: string;
-  bank: string;
+  clientId: string;
+  siteMemberId?: string;
+  userName?: string;
+  clientTradeId?: string;
+  tradeCode?: string;
+  investorName?: string;
+  bank: BankAccount;
+  credential: MandateCredential;
   amount: number;
   startDate: string;
+  endDate: string;
   untilCancelled: boolean;
-  channelType?: string;
-}) => api.post(Endpoints.MANDATE_ADD, data);
+  mandateType?: string | number;
+}) => {
+  const form = new FormData();
+  const append = (key: string, value?: string | number | boolean | null) => {
+    form.append(key, value == null ? '' : String(value));
+  };
+  const bank = data.bank;
+  const credential = data.credential;
+  const tradeCode = data.tradeCode || bank.TradeCode || bank.UCC || '';
+  const clientTradeId = data.clientTradeId || String(bank.ClientTradeId ?? bank.ClientTradeID ?? tradeCode);
+  const accountNo = bank.AccNo || bank.AccountNo || '';
+  const ifscCode = bank.IFSCCode || bank.IFSC || '';
+  const rawAccountType = bank.AccTypeCode || bank.AccountType || '';
+  const normalizedAccountType = rawAccountType.toLowerCase();
+  const accountType = normalizedAccountType.includes('saving')
+    ? 'SB'
+    : normalizedAccountType.includes('current')
+      ? 'CA'
+      : rawAccountType;
 
-export const refreshMandateStatusApi = (mandateId: string) =>
-  api.post(Endpoints.MANDATE_REFRESH, { mandateId });
+  append('UserId', credential.UserId);
+  append('MemberCode', credential.MemberId);
+  append('Password', credential.Password);
+  append('untillcancelled', data.untilCancelled ? 1 : 0);
+  append('enddate', data.endDate);
+  append('startdate', data.startDate);
+  append('TradeCode', tradeCode);
+  append('ClientTradeId', clientTradeId);
+  append('ClientId', data.clientId);
+  append('MandateType', data.mandateType ?? 'N');
+  append('amount', data.amount);
+  append('accountno', accountNo);
+  append('accounttype', accountType);
+  append('ifsccode', ifscCode);
+  append('Siteid', SITE_ID);
+  append('AddUser', data.siteMemberId || data.userName || data.clientId);
+  append('Investor1', data.investorName || bank.CLIENTNAME);
+  append('Investor2', '');
+  append('Investor3', '');
+
+  return api.post(Endpoints.MANDATE_ADD, form, {
+    headers: {
+      'Content-Type': 'multipart/form-data',
+      'x-request-guid': requestGuid(),
+      'x-session-guid': requestGuid(),
+    },
+  });
+};
+
+function localIsoDateTime() {
+  const date = new Date();
+  const pad = (value: number, length = 2) => String(value).padStart(length, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}.${pad(date.getMilliseconds(), 3)}`;
+}
+
+export const refreshMandateStatusApi = (data: {
+  mandateNumber: string;
+  clientCode: string;
+  id: string;
+  brokerId?: string | number | null;
+  siteTransactionDetailsId: string;
+  date?: string;
+}) =>
+  api.post(Endpoints.MANDATE_REFRESH, [], {
+    params: {
+      MandateID: data.mandateNumber,
+      ClientCode: data.clientCode,
+      Date: data.date || localIsoDateTime(),
+      ID: data.id,
+      BrokerId: data.brokerId ?? '',
+      SiteId: data.siteTransactionDetailsId,
+    },
+    headers: {
+      'x-request-guid': requestGuid(),
+      'x-session-guid': requestGuid(),
+    },
+  });
 
 export const getReportsApi = (type: 'holdings' | 'clientStatement' | 'capitalGains', params?: object) => {
   const endpointMap = {

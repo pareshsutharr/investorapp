@@ -8,10 +8,12 @@ import { getWatchlistApi, removeFromWatchlistApi } from '../../../src/api/funds'
 import { useAuthStore } from '../../../src/store/authStore';
 import LoadingView from '../../../src/components/common/LoadingView';
 import FundListItem from '../../../src/components/common/FundListItem';
+import { useAppColors } from '../../../src/theme/appTheme';
 
 export default function WatchlistScreen() {
   const router = useRouter();
   const { user } = useAuthStore();
+  const colors = useAppColors();
   const [loading, setLoading] = useState(true);
   const [editMode, setEditMode] = useState(false);
   const [funds, setFunds] = useState<any[]>([]);
@@ -33,27 +35,27 @@ export default function WatchlistScreen() {
   if (loading) return <LoadingView />;
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
       {/* Header */}
-      <View style={styles.header}>
+      <View style={[styles.header, { backgroundColor: colors.white }]}>
         <TouchableOpacity onPress={() => router.back()}>
-          <Ionicons name="arrow-back" size={22} color={Colors.textPrimary} />
+          <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
         </TouchableOpacity>
         <Image source={require('../../../assets/images/icon.png')} style={styles.logo} resizeMode="contain" />
         <View style={styles.headerRight}>
-          <TouchableOpacity><Ionicons name="search-outline" size={22} color={Colors.textPrimary} /></TouchableOpacity>
+          <TouchableOpacity><Ionicons name="search-outline" size={22} color={colors.textPrimary} /></TouchableOpacity>
           <TouchableOpacity onPress={() => router.push('/profile')}>
-            <View style={styles.avatar}><Text style={styles.avatarText}>{user?.initials || 'U'}</Text></View>
+            <View style={[styles.avatar, { backgroundColor: colors.inputBg }]}><Text style={[styles.avatarText, { color: colors.textPrimary }]}>{user?.initials || 'U'}</Text></View>
           </TouchableOpacity>
         </View>
       </View>
 
       <View style={styles.container}>
-        <Text style={styles.title}>My Watch List</Text>
+        <Text style={[styles.title, { color: colors.textPrimary }]}>My Watch List</Text>
 
         <View style={styles.listHeader}>
-          <Text style={styles.countText}>{funds.length} funds</Text>
-          <Text style={styles.returnHeader}>
+          <Text style={[styles.countText, { color: colors.textSecondary }]}>{funds.length} funds</Text>
+          <Text style={[styles.returnHeader, { color: colors.textTertiary }]}>
             {editMode ? 'Remove Fund' : '3Y Returns'}
           </Text>
         </View>
@@ -75,12 +77,12 @@ export default function WatchlistScreen() {
           <View style={{ height: 20 }} />
         </ScrollView>
 
-        <View style={styles.footer}>
+        <View style={[styles.footer, { borderTopColor: colors.divider }]}>
           <TouchableOpacity onPress={() => router.push('/(main)/home/all-funds')}>
-            <Text style={styles.addFunds}>Add Funds</Text>
+            <Text style={[styles.addFunds, { color: colors.green }]}>Add Funds</Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={() => setEditMode(!editMode)}>
-            <Text style={styles.editWatchlist}>{editMode ? 'Done' : 'Edit watchlist'}</Text>
+            <Text style={[styles.editWatchlist, { color: colors.textPrimary }]}>{editMode ? 'Done' : 'Edit watchlist'}</Text>
           </TouchableOpacity>
         </View>
       </View>

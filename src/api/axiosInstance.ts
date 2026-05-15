@@ -23,7 +23,10 @@ api.interceptors.request.use(async (config) => {
     config.headers.Authorization = `Bearer ${token}`;
   }
   // Always send siteId in every request body for POST calls
-  if (config.method === 'post' && config.data) {
+  const isFormData =
+    typeof FormData !== 'undefined' && config.data instanceof FormData;
+
+  if (config.method === 'post' && config.data && !isFormData) {
     const body = typeof config.data === 'string' ? JSON.parse(config.data) : config.data;
     config.data = JSON.stringify({ ...body, siteId: SITE_ID });
   }

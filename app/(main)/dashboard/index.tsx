@@ -6,14 +6,16 @@ import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../../../constants/Colors';
-import { getDashboardApi, getHoldingsApi } from '../../../src/api/portfolio';
+import { getDashboardApi } from '../../../src/api/portfolio';
 import { useAuthStore } from '../../../src/store/authStore';
 import LoadingView from '../../../src/components/common/LoadingView';
 import Button from '../../../src/components/common/Button';
+import { useAppColors } from '../../../src/theme/appTheme';
 
 export default function DashboardScreen() {
   const router = useRouter();
   const { user } = useAuthStore();
+  const colors = useAppColors();
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<any>(null);
 
@@ -29,20 +31,20 @@ export default function DashboardScreen() {
   const d = data || DEMO_DATA;
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
       {/* Header */}
-      <View style={styles.header}>
+      <View style={[styles.header, { backgroundColor: colors.white }]}>
         <TouchableOpacity onPress={() => router.back()}>
-          <Ionicons name="arrow-back" size={22} color={Colors.textPrimary} />
+          <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
         </TouchableOpacity>
         <Image source={require('../../../assets/images/icon.png')} style={styles.logo} resizeMode="contain" />
         <View style={styles.headerRight}>
           <TouchableOpacity style={styles.iconBtn}>
-            <Ionicons name="search-outline" size={22} color={Colors.textPrimary} />
+            <Ionicons name="search-outline" size={22} color={colors.textPrimary} />
           </TouchableOpacity>
           <TouchableOpacity onPress={() => router.push('/profile')} style={styles.iconBtn}>
-            <View style={styles.avatar}>
-              <Text style={styles.avatarText}>{user?.initials || 'U'}</Text>
+            <View style={[styles.avatar, { backgroundColor: colors.inputBg }]}>
+              <Text style={[styles.avatarText, { color: colors.textPrimary }]}>{user?.initials || 'U'}</Text>
             </View>
           </TouchableOpacity>
         </View>
@@ -51,39 +53,39 @@ export default function DashboardScreen() {
       <ScrollView showsVerticalScrollIndicator={false}>
         {/* Orders */}
         {d.orders?.length > 0 && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Orders ({d.orders.length})</Text>
+          <View style={[styles.section, { backgroundColor: colors.white }]}>
+            <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Orders ({d.orders.length})</Text>
             {d.orders.map((o: any, i: number) => (
               <View key={i} style={styles.orderRow}>
-                <View style={styles.orderLogo}>
+                <View style={[styles.orderLogo, { backgroundColor: colors.primary }]}>
                   <Text style={styles.orderLogoText}>{o.schemeName?.charAt(0) || 'F'}</Text>
                 </View>
                 <View style={styles.orderInfo}>
-                  <Text style={styles.orderName}>{o.schemeName}</Text>
-                  <Text style={styles.orderType}>{o.orderType}</Text>
+                  <Text style={[styles.orderName, { color: colors.textPrimary }]}>{o.schemeName}</Text>
+                  <Text style={[styles.orderType, { color: colors.textSecondary }]}>{o.orderType}</Text>
                 </View>
                 <View style={styles.orderAmtCol}>
-                  <Text style={styles.orderAmt}>₹ {o.amount?.toLocaleString('en-IN')}</Text>
-                  <Text style={styles.orderStatus}>{o.status}</Text>
+                  <Text style={[styles.orderAmt, { color: colors.green }]}>₹ {o.amount?.toLocaleString('en-IN')}</Text>
+                  <Text style={[styles.orderStatus, { color: colors.textTertiary }]}>{o.status}</Text>
                 </View>
               </View>
             ))}
-            <Button title="All Orders >" onPress={() => {}} variant="primary" style={styles.allOrdersBtn} />
+            <Button title="All Orders >" onPress={() => router.push('/(main)/dashboard/orders')} variant="primary" style={styles.allOrdersBtn} />
           </View>
         )}
 
         {/* Investments / Holdings */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Investments</Text>
-          <View style={styles.holdingsCard}>
+        <View style={[styles.section, { backgroundColor: colors.white }]}>
+          <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Investments</Text>
+          <View style={[styles.holdingsCard, { backgroundColor: colors.inputBg }]}>
             <View style={styles.holdingsHeader}>
-              <Text style={styles.holdingsLabel}>HOLDINGS ({d.holdingsCount || 0})</Text>
+              <Text style={[styles.holdingsLabel, { color: colors.textPrimary }]}>HOLDINGS ({d.holdingsCount || 0})</Text>
               <View style={styles.holdingsActions}>
-                <Ionicons name="eye-outline" size={20} color={Colors.textSecondary} />
-                <Ionicons name="trending-up-outline" size={20} color={Colors.textSecondary} style={{ marginLeft: 12 }} />
+                <Ionicons name="eye-outline" size={20} color={colors.textSecondary} />
+                <Ionicons name="trending-up-outline" size={20} color={colors.textSecondary} style={{ marginLeft: 12 }} />
               </View>
             </View>
-            <Text style={styles.currentValue}>₹ {d.currentValue?.toLocaleString('en-IN') || '0'}</Text>
+            <Text style={[styles.currentValue, { color: colors.textPrimary }]}>₹ {d.currentValue?.toLocaleString('en-IN') || '0'}</Text>
 
             <View style={styles.statsGrid}>
               {[
@@ -93,8 +95,8 @@ export default function DashboardScreen() {
                 { label: 'XIRR', value: d.xirr, isAmt: false },
               ].map((s) => (
                 <View key={s.label} style={styles.statRow}>
-                  <Text style={styles.statLabel}>{s.label}</Text>
-                  <Text style={[styles.statValue, (s.value || 0) < 0 ? styles.negative : styles.positive]}>
+                  <Text style={[styles.statLabel, { color: colors.textSecondary }]}>{s.label}</Text>
+                  <Text style={[styles.statValue, { color: (s.value || 0) < 0 ? colors.red : colors.green }]}>
                     {s.isAmt
                       ? `${(s.value || 0) < 0 ? '-' : '+'}₹${Math.abs(s.value || 0).toLocaleString('en-IN')}`
                       : `${s.value || 0}%`}
@@ -109,16 +111,16 @@ export default function DashboardScreen() {
             {(d.holdings || DEMO_HOLDINGS).map((h: any, i: number) => (
               <TouchableOpacity
                 key={i}
-                style={styles.holdingRow}
+                style={[styles.holdingRow, { borderBottomColor: colors.divider }]}
                 onPress={() => router.push(`/(main)/dashboard/investment/${h.folioNo || i}`)}
               >
                 <View style={styles.holdingInfo}>
-                  <Text style={styles.holdingName}>{h.schemeName}</Text>
-                  <Text style={styles.holdingType}>{h.investType}</Text>
+                  <Text style={[styles.holdingName, { color: colors.textPrimary }]}>{h.schemeName}</Text>
+                  <Text style={[styles.holdingType, { color: colors.textSecondary }]}>{h.investType}</Text>
                 </View>
                 <View style={styles.holdingAmts}>
-                  <Text style={styles.holdingCurrent}>₹ {h.currentValue?.toLocaleString('en-IN')}</Text>
-                  <Text style={styles.holdingInvested}>₹ {h.invested?.toLocaleString('en-IN')}</Text>
+                  <Text style={[styles.holdingCurrent, { color: colors.green }]}>₹ {h.currentValue?.toLocaleString('en-IN')}</Text>
+                  <Text style={[styles.holdingInvested, { color: colors.textSecondary }]}>₹ {h.invested?.toLocaleString('en-IN')}</Text>
                 </View>
               </TouchableOpacity>
             ))}
